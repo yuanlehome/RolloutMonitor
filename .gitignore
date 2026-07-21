@@ -1,0 +1,13 @@
+# ── 下载来的发行版 / 安装包(按 README 自行下载,勿入库)──
+grafana-13.1.0/
+prometheus-3.13.1.linux-amd64/
+*.tar.gz
+
+# ── 运行时数据 / 日志 / pid / 临时产物 ──
+prometheus-data/
+*.log
+*.pid
+.watch_workers.pid
+
+# ── 每轮训练自动生成、worker 地址会变(用 .example 作模板)──
+sglang-workers.json

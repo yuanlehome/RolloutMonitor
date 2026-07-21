@@ -1,0 +1,15 @@
+apiVersion: 1
+
+providers:
+  - name: 'Relax dashboards'
+    orgId: 1
+    folder: 'Relax'
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 30
+    allowUiUpdates: true
+    options:
+      # path 相对 grafana 启动时的 CWD(start_grafana.sh 会 cd 到 grafana-13.1.0/),
+      # 因此 ../grafana-dashboards 指向本仓库的 grafana-dashboards 目录。
+      path: ../grafana-dashboards
+      foldersFromFilesStructure: false

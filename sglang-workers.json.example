@@ -1,0 +1,6 @@
+[
+  {
+    "targets": ["<WORKER_IP>:<PORT>", "<WORKER_IP>:<PORT>"],
+    "labels": {"role": "sglang-engine"}
+  }
+]

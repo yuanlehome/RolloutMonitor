@@ -1,0 +1,37 @@
+# Prometheus 配置 —— Relax 训练监控(sgl-router)
+# 启动:  bash start_prometheus.sh   (在本目录下)
+# 停止:  bash stop_prometheus.sh
+#
+# 改完本文件后热加载(无需重启):
+#   curl -X POST http://localhost:9090/-/reload
+
+global:
+  scrape_interval: 10s
+  evaluation_interval: 10s
+
+scrape_configs:
+  # ---------- sgl-router 指标 ----------
+  # !!! 重要:router 的 host / prometheus_port 每次重跑训练都会变 !!!
+  # 从当次实验 log 里那行 "Launch router with args: RouterArgs(...)" 取:
+  #   host=<IP>          -> 用作 target 的 IP
+  #   prometheus_port=.. -> 用作 target 的端口(注意不是 API 的 port)
+  # 快速取值:
+  #   grep -oE "host='[0-9.]+'.*prometheus_port=[0-9]+" logs/<本次实验>.log | head -1
+  # 改完记得 curl -X POST http://localhost:9090/-/reload
+  - job_name: 'sgl-router'
+    static_configs:
+      - targets: ['10.144.207.123:5933']   # router metrics 端点(可由 start_prometheus.sh 的 SGL_ROUTER_ADDR 自动更新)
+        labels:
+          experiment: 'qwen36-35B-A3B-deepeyes-v2-agentic'
+
+  # ---------- SGLang engine (worker) 指标 ----------
+  # worker 地址每次重跑会变、数量随引擎数变,不写死。
+  # 由 discover_workers.sh 从 router 读出当前 worker 列表,生成 sglang-workers.json,
+  # Prometheus 通过 file_sd 自动热加载(改文件不用 reload)。
+  # 刷新 worker 列表:  bash discover_workers.sh
+  - job_name: 'sglang-workers'
+    file_sd_configs:
+      - files:
+          # 相对路径,相对 Prometheus 进程 CWD(start_prometheus.sh 会 cd 到本目录)
+          - 'sglang-workers.json'
+        refresh_interval: 30s
