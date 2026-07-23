@@ -2,10 +2,10 @@
 # 一键启动全套监控:Prometheus + worker 自动发现 + Grafana
 #
 # 用法:
-#   bash start_all.sh
+#   bash start_all.sh                                       # 默认即 auto:自动取 logs 目录下最新 log 解析 router 地址
 #   SGL_ROUTER_ADDR=10.144.207.123:5186 bash start_all.sh   # 直接指定 router 地址
-#   SGL_ROUTER_LOG=/path/to/exp.log     bash start_all.sh   # 从实验 log 自动解析 router 地址
-#   SGL_ROUTER_LOG=auto                 bash start_all.sh   # 自动取 logs 目录下最新 log 解析
+#   SGL_ROUTER_LOG=/path/to/exp.log     bash start_all.sh   # 从指定实验 log 解析 router 地址
+#   SGL_ROUTER_LOG=auto                 bash start_all.sh   # 显式 auto(与默认一致)
 #
 # 访问:Grafana http://<节点IP>:3000 (Dashboards -> Relax),免登录。
 
@@ -15,6 +15,11 @@ PIDFILE="$SCRIPT_DIR/.watch_workers.pid"
 # 本工具运行时只连 localhost + 集群内网,不需要代理;清掉继承来的 http_proxy,避免抓取/请求走代理失败
 unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY all_proxy ALL_PROXY 2>/dev/null || true
 export no_proxy="localhost,127.0.0.1,${no_proxy:-}"
+
+# 默认模式即 auto:未显式指定 SGL_ROUTER_LOG / SGL_ROUTER_ADDR 时,自动取最新 log 解析 router 地址
+if [ -z "${SGL_ROUTER_LOG:-}" ] && [ -z "${SGL_ROUTER_ADDR:-}" ]; then
+    SGL_ROUTER_LOG=auto
+fi
 
 # 换实验:确定 / 更新 router target
 if [ -n "${SGL_ROUTER_LOG:-}" ]; then
