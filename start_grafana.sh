@@ -26,6 +26,11 @@ GF_DATA="${GF_DATA:-/tmp/relax-grafana}"
 unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY all_proxy ALL_PROXY 2>/dev/null || true
 export no_proxy="localhost,127.0.0.1,${no_proxy:-}"
 
+# 二进制存在但没有可执行位(拷贝/解压常丢 x 位)时,自动补上再校验,避免误报“找不到”。
+if [ ! -x "$GF_BIN" ] && [ -f "$GF_BIN" ]; then
+    echo "⚠️  grafana 二进制缺少可执行权限,自动补 chmod +x: $GF_BIN"
+    chmod +x "$GF_BIN" 2>/dev/null || true
+fi
 [ -x "$GF_BIN" ] || { echo "❌ 找不到 grafana 二进制: $GF_BIN"; exit 1; }
 
 # 已有活进程则不重复启动(僵尸不算)

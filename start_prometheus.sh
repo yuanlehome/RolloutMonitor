@@ -25,6 +25,11 @@ unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY all_proxy ALL_PROXY 2>/dev/n
 export no_proxy="localhost,127.0.0.1,${no_proxy:-}"
 
 # --- 前置校验 ---
+# 二进制存在但没有可执行位(拷贝/解压常丢 x 位)时,自动补上再校验,避免误报“找不到”。
+if [ ! -x "$PROM_BIN" ] && [ -f "$PROM_BIN" ]; then
+    echo "⚠️  prometheus 二进制缺少可执行权限,自动补 chmod +x: $PROM_BIN"
+    chmod +x "$PROM_BIN" "$(dirname "$PROM_BIN")/promtool" 2>/dev/null || true
+fi
 [ -x "$PROM_BIN" ] || { echo "❌ 找不到 prometheus 二进制: $PROM_BIN"; exit 1; }
 [ -f "$CONFIG" ]   || { echo "❌ 找不到配置文件: $CONFIG"; exit 1; }
 
