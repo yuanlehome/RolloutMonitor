@@ -5,7 +5,7 @@
   "tags": ["relax", "sglang", "engine"],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 3,
   "refresh": "10s",
   "time": { "from": "now-1h", "to": "now" },
   "templating": { "list": [] },
@@ -42,6 +42,7 @@
     },
     {
       "id": 5, "type": "stat", "title": "平均 KV 使用率", "gridPos": { "h": 4, "w": 4, "x": 16, "y": 1 },
+      "description": "只统计 running(protected)KV,不含 radix 缓存。看是否真打满要配合『KV 容量与利用』分区的池分解。",
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "max": 1, "thresholds": { "mode": "absolute", "steps": [ { "color": "green", "value": null }, { "color": "yellow", "value": 0.85 }, { "color": "red", "value": 0.95 } ] } }, "overrides": [] },
       "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "background", "graphMode": "area" },
@@ -50,8 +51,8 @@
     {
       "id": 6, "type": "stat", "title": "平均 Cache 命中率", "gridPos": { "h": 4, "w": 4, "x": 20, "y": 1 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "max": 1 }, "overrides": [] },
-      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "value", "graphMode": "area" },
+      "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "max": 1, "thresholds": { "mode": "absolute", "steps": [ { "color": "red", "value": null }, { "color": "yellow", "value": 0.6 }, { "color": "green", "value": 0.85 } ] } }, "overrides": [] },
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "background", "graphMode": "area" },
       "targets": [ { "refId": "A", "expr": "sum(rate(sglang:cached_tokens_total[5m])) / clamp_min(sum(rate(sglang:prompt_tokens_total[5m])), 1)", "datasource": { "type": "prometheus", "uid": "prometheus" } } ]
     },
 
@@ -61,14 +62,14 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "fieldConfig": { "defaults": { "unit": "short", "custom": { "drawStyle": "line", "fillOpacity": 15 } }, "overrides": [] },
       "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } },
-      "targets": [ { "refId": "A", "expr": "sglang:num_running_reqs", "legendFormat": "{{instance}}", "datasource": { "type": "prometheus", "uid": "prometheus" } } ]
+      "targets": [ { "refId": "A", "expr": "sglang:num_running_reqs", "legendFormat": "{{instance}} dp{{dp_rank}}", "datasource": { "type": "prometheus", "uid": "prometheus" } } ]
     },
     {
       "id": 11, "type": "timeseries", "title": "Queue 请求数 (每引擎)", "gridPos": { "h": 8, "w": 8, "x": 8, "y": 6 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "fieldConfig": { "defaults": { "unit": "short", "custom": { "drawStyle": "line", "fillOpacity": 15 } }, "overrides": [] },
       "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } },
-      "targets": [ { "refId": "A", "expr": "sglang:num_queue_reqs", "legendFormat": "{{instance}}", "datasource": { "type": "prometheus", "uid": "prometheus" } } ]
+      "targets": [ { "refId": "A", "expr": "sglang:num_queue_reqs", "legendFormat": "{{instance}} dp{{dp_rank}}", "datasource": { "type": "prometheus", "uid": "prometheus" } } ]
     },
     {
       "id": 12, "type": "timeseries", "title": "重试 / 暂停 / 中止 请求", "gridPos": { "h": 8, "w": 8, "x": 16, "y": 6 },
@@ -88,7 +89,7 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "fieldConfig": { "defaults": { "unit": "short", "custom": { "drawStyle": "line", "fillOpacity": 15 } }, "overrides": [] },
       "options": { "legend": { "displayMode": "table", "placement": "right", "calcs": ["mean", "max", "lastNotNull"] }, "tooltip": { "mode": "multi" } },
-      "targets": [ { "refId": "A", "expr": "sglang:gen_throughput", "legendFormat": "{{instance}}", "datasource": { "type": "prometheus", "uid": "prometheus" } } ]
+      "targets": [ { "refId": "A", "expr": "sglang:gen_throughput", "legendFormat": "{{instance}} dp{{dp_rank}}", "datasource": { "type": "prometheus", "uid": "prometheus" } } ]
     },
     {
       "id": 21, "type": "timeseries", "title": "Token 速率 (prompt / generation / cached)", "gridPos": { "h": 8, "w": 12, "x": 12, "y": 15 },
@@ -102,16 +103,29 @@
       ]
     },
 
-    { "id": 103, "type": "row", "title": "KV Cache / 显存 / Mamba", "collapsed": false, "gridPos": { "h": 1, "w": 24, "x": 0, "y": 23 }, "panels": [] },
+    { "id": 103, "type": "row", "title": "KV 容量与利用", "collapsed": false, "gridPos": { "h": 1, "w": 24, "x": 0, "y": 23 }, "panels": [] },
     {
-      "id": 30, "type": "timeseries", "title": "KV 使用率 (每引擎, 0~1)", "gridPos": { "h": 8, "w": 8, "x": 0, "y": 24 },
+      "id": 30, "type": "timeseries", "title": "KV 使用率 (每引擎, running-only, 0~1)", "gridPos": { "h": 8, "w": 8, "x": 0, "y": 24 },
+      "description": "sglang:token_usage 只算 running(protected)KV,不含 radix 缓存。低不代表 pool 空,配合右侧池分解看。",
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "max": 1, "custom": { "drawStyle": "line", "fillOpacity": 15 } }, "overrides": [] },
       "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } },
-      "targets": [ { "refId": "A", "expr": "sglang:token_usage", "legendFormat": "{{instance}}", "datasource": { "type": "prometheus", "uid": "prometheus" } } ]
+      "targets": [ { "refId": "A", "expr": "sglang:token_usage", "legendFormat": "{{instance}} dp{{dp_rank}}", "datasource": { "type": "prometheus", "uid": "prometheus" } } ]
     },
     {
-      "id": 31, "type": "timeseries", "title": "KV Token 使用 (used / available)", "gridPos": { "h": 8, "w": 8, "x": 8, "y": 24 },
+      "id": 60, "type": "timeseries", "title": "KV 池分解 (running / radix缓存 / 空闲, 堆叠)", "gridPos": { "h": 8, "w": 8, "x": 8, "y": 24 },
+      "description": "把 pool 拆成 running(protected)+ radix缓存(evictable)+ 空闲(available)。空闲带→0 说明 pool 满、新 prefill 必须驱逐缓存。",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "short", "custom": { "drawStyle": "line", "fillOpacity": 40, "stacking": { "mode": "normal", "group": "A" } } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull"] }, "tooltip": { "mode": "multi" } },
+      "targets": [
+        { "refId": "A", "expr": "sum(sglang:kv_used_tokens)", "legendFormat": "running (protected)", "datasource": { "type": "prometheus", "uid": "prometheus" } },
+        { "refId": "B", "expr": "sum(sglang:kv_evictable_tokens)", "legendFormat": "radix cache (evictable)", "datasource": { "type": "prometheus", "uid": "prometheus" } },
+        { "refId": "C", "expr": "sum(sglang:kv_available_tokens)", "legendFormat": "free (available)", "datasource": { "type": "prometheus", "uid": "prometheus" } }
+      ]
+    },
+    {
+      "id": 31, "type": "timeseries", "title": "KV Token 使用 (used / available)", "gridPos": { "h": 8, "w": 8, "x": 16, "y": 24 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "fieldConfig": { "defaults": { "unit": "short", "custom": { "drawStyle": "line", "fillOpacity": 10 } }, "overrides": [] },
       "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } },
@@ -120,24 +134,61 @@
         { "refId": "B", "expr": "sum(sglang:kv_available_tokens)", "legendFormat": "available", "datasource": { "type": "prometheus", "uid": "prometheus" } }
       ]
     },
-    {
-      "id": 32, "type": "timeseries", "title": "Mamba 状态占用 (每引擎, hybrid)", "gridPos": { "h": 8, "w": 8, "x": 16, "y": 24 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "max": 1, "custom": { "drawStyle": "line", "fillOpacity": 15 } }, "overrides": [] },
-      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } },
-      "targets": [ { "refId": "A", "expr": "sglang:mamba_usage", "legendFormat": "{{instance}}", "datasource": { "type": "prometheus", "uid": "prometheus" } } ]
-    },
 
-    { "id": 104, "type": "row", "title": "缓存与投机解码", "collapsed": false, "gridPos": { "h": 1, "w": 24, "x": 0, "y": 32 }, "panels": [] },
+    { "id": 104, "type": "row", "title": "驱逐与缓存命中", "collapsed": false, "gridPos": { "h": 1, "w": 24, "x": 0, "y": 32 }, "panels": [] },
     {
-      "id": 40, "type": "timeseries", "title": "Cache 命中率 (每引擎)", "gridPos": { "h": 8, "w": 8, "x": 0, "y": 33 },
+      "id": 61, "type": "timeseries", "title": "空闲 KV (每 rank, →0 = 被迫驱逐)", "gridPos": { "h": 8, "w": 8, "x": 0, "y": 33 },
+      "description": "kv_available_tokens 逼近 0 表示该 rank 的 pool 满了,后续 prefill 会驱逐 radix 前缀缓存 → 命中率下降。",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "short", "custom": { "drawStyle": "line", "fillOpacity": 10 }, "thresholds": { "mode": "absolute", "steps": [ { "color": "red", "value": null }, { "color": "yellow", "value": 5000 }, { "color": "green", "value": 20000 } ] } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } },
+      "targets": [ { "refId": "A", "expr": "sglang:kv_available_tokens", "legendFormat": "{{instance}} dp{{dp_rank}}", "datasource": { "type": "prometheus", "uid": "prometheus" } } ]
+    },
+    {
+      "id": 63, "type": "timeseries", "title": "new_token_ratio (每 rank, KV吃紧↓)", "gridPos": { "h": 8, "w": 8, "x": 8, "y": 33 },
+      "description": "SGLang 为 decode 预留 KV 的余量比;KV 压力大时下降,是 retract 前的先兆。",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "short", "custom": { "drawStyle": "line", "fillOpacity": 10 } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } },
+      "targets": [ { "refId": "A", "expr": "sglang:new_token_ratio", "legendFormat": "{{instance}} dp{{dp_rank}}", "datasource": { "type": "prometheus", "uid": "prometheus" } } ]
+    },
+    {
+      "id": 64, "type": "timeseries", "title": "Retract 请求 (抢占→重prefill)", "gridPos": { "h": 8, "w": 8, "x": 16, "y": 33 },
+      "description": "运行中请求因 KV 不足被抢占(retract)后需要重新 prefill —— 最硬的 thrash 信号。",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "short", "custom": { "drawStyle": "line", "fillOpacity": 10 } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } },
+      "targets": [
+        { "refId": "A", "expr": "sum(sglang:num_retracted_reqs)", "legendFormat": "retracted (total)", "datasource": { "type": "prometheus", "uid": "prometheus" } },
+        { "refId": "B", "expr": "sglang:num_retracted_reqs", "legendFormat": "{{instance}} dp{{dp_rank}}", "datasource": { "type": "prometheus", "uid": "prometheus" } }
+      ]
+    },
+    {
+      "id": 40, "type": "timeseries", "title": "Cache 命中率 (每引擎, rate)", "gridPos": { "h": 8, "w": 12, "x": 0, "y": 41 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "max": 1, "custom": { "drawStyle": "line", "fillOpacity": 10 } }, "overrides": [] },
       "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } },
       "targets": [ { "refId": "A", "expr": "sum by (instance) (rate(sglang:cached_tokens_total[5m])) / clamp_min(sum by (instance) (rate(sglang:prompt_tokens_total[5m])), 1)", "legendFormat": "{{instance}}", "datasource": { "type": "prometheus", "uid": "prometheus" } } ]
     },
     {
-      "id": 42, "type": "timeseries", "title": "投机解码接受率 / 长度", "gridPos": { "h": 8, "w": 8, "x": 8, "y": 33 },
+      "id": 62, "type": "timeseries", "title": "Cache 命中率 (每 rank, 瞬时)", "gridPos": { "h": 8, "w": 12, "x": 12, "y": 41 },
+      "description": "sglang:cache_hit_rate 是按窗口刷新的瞬时 gauge,单点会抖;趋势看『每引擎 rate』面板更稳。",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "max": 1, "custom": { "drawStyle": "line", "fillOpacity": 10 } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } },
+      "targets": [ { "refId": "A", "expr": "sglang:cache_hit_rate", "legendFormat": "{{instance}} dp{{dp_rank}}", "datasource": { "type": "prometheus", "uid": "prometheus" } } ]
+    },
+
+    { "id": 105, "type": "row", "title": "Mamba / 投机解码", "collapsed": false, "gridPos": { "h": 1, "w": 24, "x": 0, "y": 49 }, "panels": [] },
+    {
+      "id": 32, "type": "timeseries", "title": "Mamba 状态占用 (每引擎, hybrid)", "gridPos": { "h": 8, "w": 12, "x": 0, "y": 50 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "max": 1, "custom": { "drawStyle": "line", "fillOpacity": 15 } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } },
+      "targets": [ { "refId": "A", "expr": "sglang:mamba_usage", "legendFormat": "{{instance}} dp{{dp_rank}}", "datasource": { "type": "prometheus", "uid": "prometheus" } } ]
+    },
+    {
+      "id": 42, "type": "timeseries", "title": "投机解码接受率 / 长度", "gridPos": { "h": 8, "w": 12, "x": 12, "y": 50 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "fieldConfig": { "defaults": { "unit": "short", "custom": { "drawStyle": "line", "fillOpacity": 10 } }, "overrides": [] },
       "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } },
@@ -147,9 +198,9 @@
       ]
     },
 
-    { "id": 105, "type": "row", "title": "延迟 (TTFT / ITL / E2E / 排队)", "collapsed": false, "gridPos": { "h": 1, "w": 24, "x": 0, "y": 41 }, "panels": [] },
+    { "id": 106, "type": "row", "title": "延迟 (TTFT / ITL / E2E / 排队)", "collapsed": false, "gridPos": { "h": 1, "w": 24, "x": 0, "y": 58 }, "panels": [] },
     {
-      "id": 50, "type": "timeseries", "title": "首 token 延迟 TTFT P50/P99", "gridPos": { "h": 8, "w": 6, "x": 0, "y": 42 },
+      "id": 50, "type": "timeseries", "title": "首 token 延迟 TTFT P50/P99", "gridPos": { "h": 8, "w": 6, "x": 0, "y": 59 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "fieldConfig": { "defaults": { "unit": "s", "custom": { "drawStyle": "line", "fillOpacity": 10 } }, "overrides": [] },
       "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } },
@@ -159,7 +210,7 @@
       ]
     },
     {
-      "id": 51, "type": "timeseries", "title": "token 间延迟 ITL P50/P99", "gridPos": { "h": 8, "w": 6, "x": 6, "y": 42 },
+      "id": 51, "type": "timeseries", "title": "token 间延迟 ITL P50/P99", "gridPos": { "h": 8, "w": 6, "x": 6, "y": 59 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "fieldConfig": { "defaults": { "unit": "s", "custom": { "drawStyle": "line", "fillOpacity": 10 } }, "overrides": [] },
       "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } },
@@ -169,7 +220,7 @@
       ]
     },
     {
-      "id": 52, "type": "timeseries", "title": "端到端延迟 E2E P50/P99", "gridPos": { "h": 8, "w": 6, "x": 12, "y": 42 },
+      "id": 52, "type": "timeseries", "title": "端到端延迟 E2E P50/P99", "gridPos": { "h": 8, "w": 6, "x": 12, "y": 59 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "fieldConfig": { "defaults": { "unit": "s", "custom": { "drawStyle": "line", "fillOpacity": 10 } }, "overrides": [] },
       "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } },
@@ -179,7 +230,7 @@
       ]
     },
     {
-      "id": 53, "type": "timeseries", "title": "排队时间 P50/P99", "gridPos": { "h": 8, "w": 6, "x": 18, "y": 42 },
+      "id": 53, "type": "timeseries", "title": "排队时间 P50/P99", "gridPos": { "h": 8, "w": 6, "x": 18, "y": 59 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "fieldConfig": { "defaults": { "unit": "s", "custom": { "drawStyle": "line", "fillOpacity": 10 } }, "overrides": [] },
       "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } },
