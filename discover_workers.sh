@@ -27,9 +27,11 @@ if [ -z "$ROUTER" ]; then
 fi
 [ -n "$ROUTER" ] || { echo "❌ 无法确定 router 地址(传参、设 SGL_ROUTER_ADDR、或在 prometheus.yml 配好 sgl-router target)"; exit 1; }
 
-# 从 router 指标里抽取 worker 地址(smg_worker_health{worker="http://IP:PORT"})
+# 从 router 指标里抽取 worker 地址。
+# 注意:新版 router 的 worker 标签带 DP rank 后缀,形如 worker="http://IP:PORT@0",
+# 所以匹配到端口即可,不能要求端口后紧跟结束引号(否则匹配不到,会误判"没读到 worker")。
 workers=$(curl -s --max-time 6 "http://$ROUTER/metrics" 2>/dev/null \
-    | grep -oE 'worker="http://[0-9.]+:[0-9]+"' | grep -oE '[0-9.]+:[0-9]+' | sort -u)
+    | grep -oE 'worker="http://[0-9.]+:[0-9]+' | grep -oE '[0-9.]+:[0-9]+' | sort -u)
 
 if [ -z "$workers" ]; then
     echo "⚠️  从 $ROUTER 没读到 worker(router 没在跑 / 还没注册 worker)。保持 $OUT 不变。"
