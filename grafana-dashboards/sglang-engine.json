@@ -5,7 +5,7 @@
   "tags": ["relax", "sglang", "engine"],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 3,
+  "version": 4,
   "refresh": "10s",
   "time": { "from": "now-1h", "to": "now" },
   "templating": { "list": [] },
@@ -77,7 +77,7 @@
       "fieldConfig": { "defaults": { "unit": "short", "custom": { "drawStyle": "line", "fillOpacity": 10 } }, "overrides": [] },
       "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } },
       "targets": [
-        { "refId": "A", "expr": "sum(sglang:num_retracted_reqs)", "legendFormat": "retracted", "datasource": { "type": "prometheus", "uid": "prometheus" } },
+        { "refId": "A", "expr": "sum(rate(sglang:num_retracted_requests_total[1m])) or vector(0)", "legendFormat": "retracted/s", "datasource": { "type": "prometheus", "uid": "prometheus" } },
         { "refId": "B", "expr": "sum(sglang:num_paused_reqs)", "legendFormat": "paused", "datasource": { "type": "prometheus", "uid": "prometheus" } },
         { "refId": "C", "expr": "sum(rate(sglang:num_aborted_requests_total[1m]))", "legendFormat": "aborted/s", "datasource": { "type": "prometheus", "uid": "prometheus" } }
       ]
@@ -154,13 +154,13 @@
     },
     {
       "id": 64, "type": "timeseries", "title": "Retract 请求 (抢占→重prefill)", "gridPos": { "h": 8, "w": 8, "x": 16, "y": 33 },
-      "description": "运行中请求因 KV 不足被抢占(retract)后需要重新 prefill —— 最硬的 thrash 信号。",
+      "description": "运行中请求因 KV 不足被抢占(retract)后重新 prefill —— 最硬的 thrash 信号。用单调计数器 num_retracted_requests_total 的 rate(旧 gauge num_retracted_reqs 每次上报即清零,10s 采样几乎必然错过尖峰,不可靠)。注意:现代 SGLang 靠 new_token_ratio 保守准入来*避免* retract,所以此图长期为 0 是正常的 —— KV cliff 请看 new_token_ratio / 空闲KV / Queue 面板;计数器在首次 retract 前不存在,故用 or vector(0) 兜底显示 0。",
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "fieldConfig": { "defaults": { "unit": "short", "custom": { "drawStyle": "line", "fillOpacity": 10 } }, "overrides": [] },
       "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } },
       "targets": [
-        { "refId": "A", "expr": "sum(sglang:num_retracted_reqs)", "legendFormat": "retracted (total)", "datasource": { "type": "prometheus", "uid": "prometheus" } },
-        { "refId": "B", "expr": "sglang:num_retracted_reqs", "legendFormat": "{{instance}} dp{{dp_rank}}", "datasource": { "type": "prometheus", "uid": "prometheus" } }
+        { "refId": "A", "expr": "sum(rate(sglang:num_retracted_requests_total[$__rate_interval])) or vector(0)", "legendFormat": "retracted/s (total)", "datasource": { "type": "prometheus", "uid": "prometheus" } },
+        { "refId": "B", "expr": "sum by (instance) (rate(sglang:num_retracted_requests_total[$__rate_interval]))", "legendFormat": "{{instance}} dp{{dp_rank}}", "datasource": { "type": "prometheus", "uid": "prometheus" } }
       ]
     },
     {
@@ -238,6 +238,98 @@
         { "refId": "A", "expr": "histogram_quantile(0.50, sum(rate(sglang:queue_time_seconds_bucket[5m])) by (le))", "legendFormat": "P50", "datasource": { "type": "prometheus", "uid": "prometheus" } },
         { "refId": "B", "expr": "histogram_quantile(0.99, sum(rate(sglang:queue_time_seconds_bucket[5m])) by (le))", "legendFormat": "P99", "datasource": { "type": "prometheus", "uid": "prometheus" } }
       ]
+    },
+
+    { "id": 107, "type": "row", "title": "HiCache · CPU 内存 KV 缓存 (分层缓存)", "collapsed": false, "gridPos": { "h": 1, "w": 24, "x": 0, "y": 67 }, "panels": [] },
+    {
+      "id": 70, "type": "timeseries", "title": "Host KV 池分解 (已用 / 空闲, tokens, 堆叠)", "gridPos": { "h": 8, "w": 8, "x": 0, "y": 68 },
+      "description": "CPU(host)内存 KV 池占用。总容量 = --sglang-max-total-tokens × --sglang-hicache-ratio(本次 600000×2=1.2M)。gauge 仅在 --sglang-enable-hierarchical-cache 时存在。空闲带→0 说明 CPU 池打满,被 device 驱逐的前缀无处可放。",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "short", "custom": { "drawStyle": "line", "fillOpacity": 40, "stacking": { "mode": "normal", "group": "A" } } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull"] }, "tooltip": { "mode": "multi" } },
+      "targets": [
+        { "refId": "A", "expr": "sum(sglang:hicache_host_used_tokens)", "legendFormat": "used (host)", "datasource": { "type": "prometheus", "uid": "prometheus" } },
+        { "refId": "B", "expr": "clamp_min(sum(sglang:hicache_host_total_tokens) - sum(sglang:hicache_host_used_tokens), 0)", "legendFormat": "free (host)", "datasource": { "type": "prometheus", "uid": "prometheus" } }
+      ]
+    },
+    {
+      "id": 71, "type": "timeseries", "title": "Host KV 使用率 (每引擎, 0~1)", "gridPos": { "h": 8, "w": 8, "x": 8, "y": 68 },
+      "description": "hicache_host_used_tokens / hicache_host_total_tokens。逼近 1 表示该引擎的 CPU KV 池已满,分层缓存无法再吸纳新驱逐的前缀。",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "max": 1, "custom": { "drawStyle": "line", "fillOpacity": 15 }, "thresholds": { "mode": "absolute", "steps": [ { "color": "green", "value": null }, { "color": "yellow", "value": 0.85 }, { "color": "red", "value": 0.95 } ] } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } },
+      "targets": [ { "refId": "A", "expr": "sglang:hicache_host_used_tokens / clamp_min(sglang:hicache_host_total_tokens, 1)", "legendFormat": "{{instance}}", "datasource": { "type": "prometheus", "uid": "prometheus" } } ]
+    },
+    {
+      "id": 72, "type": "timeseries", "title": "缓存命中来源 (device / host, tok/s)", "gridPos": { "h": 8, "w": 8, "x": 16, "y": 68 },
+      "description": "cached_tokens_total 按 cache_source 拆分。host = 由 CPU 内存 KV 缓存命中的 prompt token(分层缓存的核心收益);device = GPU 内 radix 命中;storage_* 仅在启用 L3 后端时出现。计数器带标签,某来源首次命中后才会有该曲线。",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "short", "custom": { "drawStyle": "line", "fillOpacity": 30, "stacking": { "mode": "normal", "group": "A" } } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["mean", "lastNotNull"] }, "tooltip": { "mode": "multi" } },
+      "targets": [ { "refId": "A", "expr": "sum by (cache_source) (rate(sglang:cached_tokens_total[1m]))", "legendFormat": "{{cache_source}}", "datasource": { "type": "prometheus", "uid": "prometheus" } } ]
+    },
+    {
+      "id": 73, "type": "timeseries", "title": "Host 命中占比 (host / 全部缓存命中)", "gridPos": { "h": 8, "w": 12, "x": 0, "y": 76 },
+      "description": "由 CPU 内存 KV 缓存承担的缓存命中占比 = rate(cached_tokens{host}) / rate(cached_tokens{all})。衡量分层缓存把命中从 GPU 外扩到 CPU 的贡献度;为 0 说明当前工作负载全部命中都在 device、CPU 缓存没吃到收益。",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "max": 1, "custom": { "drawStyle": "line", "fillOpacity": 10 } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } },
+      "targets": [ { "refId": "A", "expr": "sum(rate(sglang:cached_tokens_total{cache_source=\"host\"}[5m])) / clamp_min(sum(rate(sglang:cached_tokens_total[5m])), 1)", "legendFormat": "host 命中占比", "datasource": { "type": "prometheus", "uid": "prometheus" } } ]
+    },
+    {
+      "id": 74, "type": "timeseries", "title": "Host KV 已用 (每引擎, tokens)", "gridPos": { "h": 8, "w": 12, "x": 12, "y": 76 },
+      "description": "每引擎 CPU 内存 KV 已用 token 数,看多引擎之间是否均衡(某引擎独占 host 池而其它闲置 = 路由倾斜)。",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "short", "custom": { "drawStyle": "line", "fillOpacity": 10 } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } },
+      "targets": [ { "refId": "A", "expr": "sglang:hicache_host_used_tokens", "legendFormat": "{{instance}}", "datasource": { "type": "prometheus", "uid": "prometheus" } } ]
+    },
+
+    { "id": 108, "type": "row", "title": "HiCache · L3 存储 (prefetch/backup, 仅启用存储后端时有数据)", "collapsed": false, "gridPos": { "h": 1, "w": 24, "x": 0, "y": 84 }, "panels": [] },
+    {
+      "id": 75, "type": "timeseries", "title": "Prefetch / Backup Token 吞吐 (tok/s)", "gridPos": { "h": 8, "w": 8, "x": 0, "y": 85 },
+      "description": "prefetched = 从 L3 存储读回(命中路径)的 token/s;backuped = 写入 L3 存储(write_through/backup)的 token/s。仅在配置了 L3 后端(hf3fs/mooncake/nixl/file,即 --sglang-hicache-size>0 且 io-backend 为存储后端)时才有数据;host-only 运行恒空,属正常。",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "short", "custom": { "drawStyle": "line", "fillOpacity": 15 } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["mean", "lastNotNull"] }, "tooltip": { "mode": "multi" } },
+      "targets": [
+        { "refId": "A", "expr": "sum(rate(sglang:prefetched_tokens_total[1m]))", "legendFormat": "prefetched tok/s", "datasource": { "type": "prometheus", "uid": "prometheus" } },
+        { "refId": "B", "expr": "sum(rate(sglang:backuped_tokens_total[1m]))", "legendFormat": "backuped tok/s", "datasource": { "type": "prometheus", "uid": "prometheus" } }
+      ]
+    },
+    {
+      "id": 76, "type": "timeseries", "title": "Prefetch / Backup 带宽 P50/P99 (GB/s)", "gridPos": { "h": 8, "w": 8, "x": 8, "y": 85 },
+      "description": "L3 IO 带宽分布(histogram)。prefetch = 读回,backup = 写入。带宽塌陷 = 存储后端成为瓶颈。",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "none", "custom": { "drawStyle": "line", "fillOpacity": 10 } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } },
+      "targets": [
+        { "refId": "A", "expr": "histogram_quantile(0.50, sum(rate(sglang:prefetch_bandwidth_bucket[5m])) by (le))", "legendFormat": "prefetch P50", "datasource": { "type": "prometheus", "uid": "prometheus" } },
+        { "refId": "B", "expr": "histogram_quantile(0.99, sum(rate(sglang:prefetch_bandwidth_bucket[5m])) by (le))", "legendFormat": "prefetch P99", "datasource": { "type": "prometheus", "uid": "prometheus" } },
+        { "refId": "C", "expr": "histogram_quantile(0.50, sum(rate(sglang:backup_bandwidth_bucket[5m])) by (le))", "legendFormat": "backup P50", "datasource": { "type": "prometheus", "uid": "prometheus" } },
+        { "refId": "D", "expr": "histogram_quantile(0.99, sum(rate(sglang:backup_bandwidth_bucket[5m])) by (le))", "legendFormat": "backup P99", "datasource": { "type": "prometheus", "uid": "prometheus" } }
+      ]
+    },
+    {
+      "id": 77, "type": "timeseries", "title": "Prefetch / Backup 批量页数 P50/P99 (pages)", "gridPos": { "h": 8, "w": 8, "x": 16, "y": 85 },
+      "description": "每批 prefetch/backup 的页数(page=--sglang-page-size 个 token)。偏小 = IO 碎片化,单页开销摊不薄。",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "short", "custom": { "drawStyle": "line", "fillOpacity": 10 } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } },
+      "targets": [
+        { "refId": "A", "expr": "histogram_quantile(0.50, sum(rate(sglang:prefetch_pgs_bucket[5m])) by (le))", "legendFormat": "prefetch P50", "datasource": { "type": "prometheus", "uid": "prometheus" } },
+        { "refId": "B", "expr": "histogram_quantile(0.99, sum(rate(sglang:prefetch_pgs_bucket[5m])) by (le))", "legendFormat": "prefetch P99", "datasource": { "type": "prometheus", "uid": "prometheus" } },
+        { "refId": "C", "expr": "histogram_quantile(0.50, sum(rate(sglang:backup_pgs_bucket[5m])) by (le))", "legendFormat": "backup P50", "datasource": { "type": "prometheus", "uid": "prometheus" } },
+        { "refId": "D", "expr": "histogram_quantile(0.99, sum(rate(sglang:backup_pgs_bucket[5m])) by (le))", "legendFormat": "backup P99", "datasource": { "type": "prometheus", "uid": "prometheus" } }
+      ]
+    },
+    {
+      "id": 78, "type": "timeseries", "title": "存储命中占比 (storage / 全部缓存命中)", "gridPos": { "h": 8, "w": 12, "x": 0, "y": 93 },
+      "description": "由 L3 存储层承担的缓存命中占比 = rate(cached_tokens{storage_*}) / rate(cached_tokens{all})。与「缓存命中来源」面板互补,直接量化 L3 的净收益。host-only 运行恒 0。",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "max": 1, "custom": { "drawStyle": "line", "fillOpacity": 10 } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } },
+      "targets": [ { "refId": "A", "expr": "sum(rate(sglang:cached_tokens_total{cache_source=~\"storage.*\"}[5m])) / clamp_min(sum(rate(sglang:cached_tokens_total[5m])), 1)", "legendFormat": "storage 命中占比", "datasource": { "type": "prometheus", "uid": "prometheus" } } ]
     }
   ]
 }

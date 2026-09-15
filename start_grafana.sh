@@ -18,9 +18,12 @@ GF_BIN="$GF_HOME/bin/grafana"
 GF_PROVISIONING="$SCRIPT_DIR/grafana-provisioning"
 LOG_FILE="$SCRIPT_DIR/grafana.log"
 PORT="${GF_PORT:-3000}"
-# DB/日志/插件放本地盘,避免网络挂载盘(/mnt/...)的慢 fsync 拖垮启动与迁移。
+# DB/日志放本地盘,避免网络挂载盘(/mnt/...)的慢 fsync 拖垮启动与迁移。
 # 数据源和看板都是从文件自动 provision 的,即使这个目录被清空也会自动恢复。
 GF_DATA="${GF_DATA:-/tmp/relax-grafana}"
+# 插件目录放仓库内持久盘:image-renderer 自带 Chromium(~500MB),不能丢在会被清空的 /tmp,
+# 否则每次重启都要重下 164MB。DB/日志仍留本地盘(GF_DATA),互不影响。
+GF_PLUGINS="${GF_PLUGINS:-$SCRIPT_DIR/grafana-plugins}"
 
 # 本工具运行时只连 localhost + 集群内网,不需要代理;清掉继承来的 http_proxy,避免抓取/请求走代理失败
 unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY all_proxy ALL_PROXY 2>/dev/null || true
@@ -43,13 +46,14 @@ for p in $(pgrep -x grafana 2>/dev/null); do
     fi
 done
 
-mkdir -p "$GF_DATA/data" "$GF_DATA/logs" "$GF_DATA/plugins"
+mkdir -p "$GF_DATA/data" "$GF_DATA/logs" "$GF_PLUGINS"
 
 echo "启动 Grafana..."
-echo "  home: $GF_HOME"
-echo "  data: $GF_DATA  (本地盘)"
-echo "  log:  $LOG_FILE"
-echo "  port: $PORT"
+echo "  home:    $GF_HOME"
+echo "  data:    $GF_DATA  (本地盘)"
+echo "  plugins: $GF_PLUGINS  (持久盘)"
+echo "  log:     $LOG_FILE"
+echo "  port:    $PORT"
 
 cd "$GF_HOME"
 setsid "$GF_BIN" server --homepath "$GF_HOME" \
@@ -57,11 +61,12 @@ setsid "$GF_BIN" server --homepath "$GF_HOME" \
     "cfg:paths.provisioning=${GF_PROVISIONING}" \
     "cfg:paths.data=${GF_DATA}/data" \
     "cfg:paths.logs=${GF_DATA}/logs" \
-    "cfg:paths.plugins=${GF_DATA}/plugins" \
+    "cfg:paths.plugins=${GF_PLUGINS}" \
     "cfg:auth.anonymous.enabled=true" \
     "cfg:auth.anonymous.org_role=Admin" \
     "cfg:auth.disable_login_form=true" \
     "cfg:plugins.preinstall_disabled=true" \
+    "cfg:plugin.grafana-image-renderer.rendering_args=--no-sandbox" \
     "cfg:analytics.check_for_updates=false" \
     "cfg:analytics.check_for_plugin_updates=false" \
     "cfg:analytics.reporting_enabled=false" \

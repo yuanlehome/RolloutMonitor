@@ -20,7 +20,7 @@ scrape_configs:
   # 改完记得 curl -X POST http://localhost:9090/-/reload
   - job_name: 'sgl-router'
     static_configs:
-      - targets: ['10.204.87.115:4848']   # router metrics 端点(可由 start_prometheus.sh 的 SGL_ROUTER_ADDR 自动更新)
+      - targets: ['10.204.67.64:5477']   # router metrics 端点(可由 start_prometheus.sh 的 SGL_ROUTER_ADDR 自动更新)
         labels:
           experiment: 'qwen36-35B-A3B-deepeyes-v2-agentic'
 

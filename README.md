@@ -104,3 +104,11 @@ SGL_ROUTER_ADDR=<IP>:<PORT> bash start_prometheus.sh   # 只更新 target 并 re
 - **代理**:脚本会 unset `http_proxy` 等,避免抓取集群内网/localhost 走代理失败。
 - **缓存命中率**:看板用计数器比值 `rate(cached_tokens_total)/rate(prompt_tokens_total)` 计算,
   **不要**用 `sglang:cache_hit_rate` gauge(它会被 decode 路径覆写成 0);`sglang:utilization` 在当前 SGLang 版本未接线、恒为 0,已不在看板中。
+- **HiCache(CPU 内存 KV 缓存 / 分层缓存)**:启用 `--sglang-enable-hierarchical-cache` 后,引擎 `/metrics`
+  会多出 `sglang:hicache_host_{used,total}_tokens`(host 池占用,gauge)以及给 `sglang:cached_tokens_total`
+  加上 `cache_source` 标签(`device`/`host`/`storage_*`)。这些指标 worker 抓取任务已自动覆盖,
+  看板对应 **「HiCache · CPU 内存 KV 缓存」** 分区(host 池分解 / 使用率 / 命中来源 / host 命中占比)。
+  L3 存储后端(hf3fs/mooncake/nixl 等)才会有 `sglang:prefetched_tokens_total` / `sglang:backuped_tokens_total` /
+  `prefetch_*` / `backup_*`,以及给命中来源多出 `storage_<backend>` 一支;这些走同一 worker `/metrics`、同一抓取任务,
+  **开 storage 无需改 prometheus.yml**。看板已预置 **「HiCache · L3 存储」** 分区(prefetch/backup 吞吐 / 带宽 / 页数 /
+  storage 命中占比),开存储后端后自动亮;仅开 host 层(`--sglang-hicache-size 0` + `io-backend direct`)时该分区为空,属正常。
