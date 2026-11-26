@@ -1,25 +1,39 @@
 #!/bin/bash
-# 后台持续自动发现 SGLang worker(默认每 30s 跑一次 discover_workers.sh)。
-# 应对 colocate 模式下引擎 sleep/wake 后 worker 端口/数量变化。
-#
-# 启动(后台,在本目录下):
-#   setsid bash watch_workers.sh > discover_workers.log 2>&1 < /dev/null &
-# 停止:
-#   pkill -f watch_workers.sh
-# 调间隔:
-#   WORKER_DISCOVERY_INTERVAL=15 setsid bash watch_workers.sh ...
-
+# Default: follow the newest running Relax job and its router/worker targets.
 set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 INTERVAL="${WORKER_DISCOVERY_INTERVAL:-30}"
+MODE="${SGL_ROUTER_MODE:-auto}"
+MONITOR_PYTHON="${MONITOR_PYTHON:-python3}"
 PIDFILE="$SCRIPT_DIR/.watch_workers.pid"
+CHILD_PID=""
 unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY all_proxy ALL_PROXY 2>/dev/null || true
-
+export PYTHONDONTWRITEBYTECODE=1
+case "$MODE" in auto|pinned) ;; *) echo "Invalid SGL_ROUTER_MODE: $MODE"; exit 1 ;; esac
+if ! [[ "$INTERVAL" =~ ^[1-9][0-9]*$ ]]; then echo "Invalid WORKER_DISCOVERY_INTERVAL: $INTERVAL"; exit 1; fi
+if [ "$MODE" = auto ]; then unset SGL_ROUTER_ADDR SGL_ROUTER_LOG; fi
+cleanup() {
+    if [ -n "$CHILD_PID" ]; then
+        kill "$CHILD_PID" 2>/dev/null || true
+        wait "$CHILD_PID" 2>/dev/null || true
+    fi
+    if [ "$(cat "$PIDFILE" 2>/dev/null)" = "$$" ]; then rm -f "$PIDFILE"; fi
+}
+trap cleanup EXIT
+trap 'exit 0' TERM INT
 echo $$ > "$PIDFILE"
-trap 'rm -f "$PIDFILE"' EXIT
-
-echo "[watch_workers] started pid=$$ interval=${INTERVAL}s"
+echo "[watch_workers] started pid=$$ mode=$MODE interval=${INTERVAL}s"
 while true; do
-    bash "$SCRIPT_DIR/discover_workers.sh" 2>&1 | sed "s/^/[$(date '+%H:%M:%S')] /"
-    sleep "$INTERVAL"
+    if [ "$MODE" = auto ]; then
+        "$MONITOR_PYTHON" "$SCRIPT_DIR/discover_router.py" &
+    else
+        bash "$SCRIPT_DIR/discover_workers.sh" &
+    fi
+    CHILD_PID=$!
+    wait "$CHILD_PID" || true
+    CHILD_PID=""
+    sleep "$INTERVAL" &
+    CHILD_PID=$!
+    wait "$CHILD_PID" || true
+    CHILD_PID=""
 done

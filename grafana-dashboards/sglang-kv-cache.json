@@ -1,0 +1,3128 @@
+{
+  "annotations": {
+    "list": []
+  },
+  "description": "KV、缓存、Mamba容量。每节点/DP、驱逐及HiCache数据在折叠分区内。",
+  "id": 238033921216512,
+  "links": [
+    {
+      "icon": "dashboard",
+      "includeVars": true,
+      "keepTime": true,
+      "targetBlank": false,
+      "title": "监控总览",
+      "type": "link",
+      "url": "/d/sglang-engine/sglang-e5bc95-e6938e-e79b91-e68ea7"
+    },
+    {
+      "icon": "dashboard",
+      "includeVars": true,
+      "keepTime": true,
+      "targetBlank": false,
+      "title": "请求与吞吐",
+      "type": "link",
+      "url": "/d/sglang-requests/1-e8afb7-e6b182-e4b88e-e5909e-e59090"
+    },
+    {
+      "icon": "dashboard",
+      "includeVars": true,
+      "keepTime": true,
+      "targetBlank": false,
+      "title": "PD 传输链路",
+      "type": "link",
+      "url": "/d/sglang-pd-transfer/2-pd-e4bca0-e8be93-e993be-e8b7af"
+    },
+    {
+      "icon": "dashboard",
+      "includeVars": true,
+      "keepTime": true,
+      "targetBlank": false,
+      "title": "KV 与缓存",
+      "type": "link",
+      "url": "/d/sglang-kv-cache/3-kv-e4b88e-e7bc93-e5ad98"
+    },
+    {
+      "icon": "dashboard",
+      "includeVars": true,
+      "keepTime": true,
+      "targetBlank": false,
+      "title": "延迟与稳定性",
+      "type": "link",
+      "url": "/d/sglang-latency-errors/4-e5bbb6-e8bf9f-e4b88e-e7a8b3-e5ae9a-e680a7"
+    }
+  ],
+  "panels": [
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "状态判定：router 正常但未注册对应角色引擎，或新注册后等待首次采集（最多约60秒），显示「等待引擎注册」；router/引擎目标 DOWN、样本超过45秒未更新、注册DP数与可采集DP数持续不符，显示「采集异常」，优先于数值显示；采集健康但请求指标无序列、窗口样本不足或结果为NaN，显示「暂无请求样本」。真实数值0保留为0。红色异常也可能是常驻指标缺失。 顶部状态在采集健康时，按该角色是否已有完成请求的prompt_tokens_total计数区分「采集正常」与「暂无请求样本」；各指标仍按各自采样窗口判断。",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 0,
+          "mappings": [
+            {
+              "options": {
+                "-1": {
+                  "color": "orange",
+                  "text": "等待引擎注册"
+                },
+                "-2": {
+                  "color": "blue",
+                  "text": "暂无请求样本"
+                },
+                "-3": {
+                  "color": "red",
+                  "text": "采集异常"
+                },
+                "0": {
+                  "color": "green",
+                  "text": "采集正常"
+                }
+              },
+              "type": "value"
+            },
+            {
+              "options": {
+                "match": "null",
+                "result": {
+                  "color": "red",
+                  "text": "采集异常"
+                }
+              },
+              "type": "special"
+            }
+          ],
+          "noValue": "采集异常",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 3,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "id": 1100001,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(vector(0) and on() (((min(up{job=\"sgl-router\"}) == 1) and on() (max(time() - timestamp(up{job=\"sgl-router\"})) < 45)) and on() ((sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"prefill\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0)) > 0) and on() ((count(count by(instance,dp_rank) (sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"prefill\"} and on(instance) ((up{job=\"sglang-workers\"} == 1) and on(instance) (time() - timestamp(up{job=\"sglang-workers\"}) < 45)) and (time() - timestamp(sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"prefill\"}) < 45))) or vector(0)) >= (sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"prefill\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0)))) and on() (sum(sglang:prompt_tokens_total{job=\"sglang-workers\",engine_type=\"prefill\"} and on(instance) ((up{job=\"sglang-workers\"} == 1) and on(instance) (time() - timestamp(up{job=\"sglang-workers\"}) < 45))) > 0)) or on() (vector(-1) and on() ((((min(up{job=\"sgl-router\"}) == 1) and on() (max(time() - timestamp(up{job=\"sgl-router\"})) < 45)) and on() (((sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"prefill\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0)) == 0) or (((sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"prefill\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0)) > (count(count by(instance,dp_rank) (sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"prefill\"} and on(instance) ((up{job=\"sglang-workers\"} == 1) and on(instance) (time() - timestamp(up{job=\"sglang-workers\"}) < 45)) and (time() - timestamp(sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"prefill\"}) < 45))) or vector(0))) and on() (((count_over_time(((sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"prefill\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0)) > 0)[1m:10s]) or vector(0)) < 6) or (changes((sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"prefill\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0))[1m:10s]) > 0))))) unless on() (count((up{job=\"sglang-workers\"} == 0) and on(instance) sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"prefill\"}) > 0))) or on() (vector(-2) and on() (((min(up{job=\"sgl-router\"}) == 1) and on() (max(time() - timestamp(up{job=\"sgl-router\"})) < 45)) and on() ((sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"prefill\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0)) > 0) and on() ((count(count by(instance,dp_rank) (sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"prefill\"} and on(instance) ((up{job=\"sglang-workers\"} == 1) and on(instance) (time() - timestamp(up{job=\"sglang-workers\"}) < 45)) and (time() - timestamp(sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"prefill\"}) < 45))) or vector(0)) >= (sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"prefill\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0))))) or on() vector(-3)",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "P · 监控状态",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "状态判定：router 正常但未注册对应角色引擎，或新注册后等待首次采集（最多约60秒），显示「等待引擎注册」；router/引擎目标 DOWN、样本超过45秒未更新、注册DP数与可采集DP数持续不符，显示「采集异常」，优先于数值显示；采集健康但请求指标无序列、窗口样本不足或结果为NaN，显示「暂无请求样本」。真实数值0保留为0。红色异常也可能是常驻指标缺失。 顶部状态在采集健康时，按该角色是否已有完成请求的prompt_tokens_total计数区分「采集正常」与「暂无请求样本」；各指标仍按各自采样窗口判断。",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 0,
+          "mappings": [
+            {
+              "options": {
+                "-1": {
+                  "color": "orange",
+                  "text": "等待引擎注册"
+                },
+                "-2": {
+                  "color": "blue",
+                  "text": "暂无请求样本"
+                },
+                "-3": {
+                  "color": "red",
+                  "text": "采集异常"
+                },
+                "0": {
+                  "color": "green",
+                  "text": "采集正常"
+                }
+              },
+              "type": "value"
+            },
+            {
+              "options": {
+                "match": "null",
+                "result": {
+                  "color": "red",
+                  "text": "采集异常"
+                }
+              },
+              "type": "special"
+            }
+          ],
+          "noValue": "采集异常",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 3,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "id": 1100002,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(vector(0) and on() (((min(up{job=\"sgl-router\"}) == 1) and on() (max(time() - timestamp(up{job=\"sgl-router\"})) < 45)) and on() ((sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"decode\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0)) > 0) and on() ((count(count by(instance,dp_rank) (sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"decode\"} and on(instance) ((up{job=\"sglang-workers\"} == 1) and on(instance) (time() - timestamp(up{job=\"sglang-workers\"}) < 45)) and (time() - timestamp(sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"decode\"}) < 45))) or vector(0)) >= (sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"decode\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0)))) and on() (sum(sglang:prompt_tokens_total{job=\"sglang-workers\",engine_type=\"decode\"} and on(instance) ((up{job=\"sglang-workers\"} == 1) and on(instance) (time() - timestamp(up{job=\"sglang-workers\"}) < 45))) > 0)) or on() (vector(-1) and on() ((((min(up{job=\"sgl-router\"}) == 1) and on() (max(time() - timestamp(up{job=\"sgl-router\"})) < 45)) and on() (((sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"decode\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0)) == 0) or (((sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"decode\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0)) > (count(count by(instance,dp_rank) (sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"decode\"} and on(instance) ((up{job=\"sglang-workers\"} == 1) and on(instance) (time() - timestamp(up{job=\"sglang-workers\"}) < 45)) and (time() - timestamp(sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"decode\"}) < 45))) or vector(0))) and on() (((count_over_time(((sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"decode\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0)) > 0)[1m:10s]) or vector(0)) < 6) or (changes((sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"decode\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0))[1m:10s]) > 0))))) unless on() (count((up{job=\"sglang-workers\"} == 0) and on(instance) sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"decode\"}) > 0))) or on() (vector(-2) and on() (((min(up{job=\"sgl-router\"}) == 1) and on() (max(time() - timestamp(up{job=\"sgl-router\"})) < 45)) and on() ((sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"decode\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0)) > 0) and on() ((count(count by(instance,dp_rank) (sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"decode\"} and on(instance) ((up{job=\"sglang-workers\"} == 1) and on(instance) (time() - timestamp(up{job=\"sglang-workers\"}) < 45)) and (time() - timestamp(sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"decode\"}) < 45))) or vector(0)) >= (sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"decode\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0))))) or on() vector(-3)",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "D · 监控状态",
+      "type": "stat"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 3
+      },
+      "id": 1000025,
+      "panels": [],
+      "title": "KV与缓存（左 P / 右 D）",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "仅统计 engine_type=\"prefill\" 的指标。 只统计 running(protected)KV,不含 radix 缓存。看是否真打满要配合『KV 容量与利用』分区的池分解。\n\n状态判定：router 正常但未注册对应角色引擎，或新注册后等待首次采集（最多约60秒），显示「等待引擎注册」；router/引擎目标 DOWN、样本超过45秒未更新、注册DP数与可采集DP数持续不符，显示「采集异常」，优先于数值显示；采集健康但请求指标无序列、窗口样本不足或结果为NaN，显示「暂无请求样本」。真实数值0保留为0。红色异常也可能是常驻指标缺失。",
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "options": {
+                "-1": {
+                  "color": "orange",
+                  "text": "等待引擎注册"
+                },
+                "-2": {
+                  "color": "blue",
+                  "text": "暂无请求样本"
+                },
+                "-3": {
+                  "color": "red",
+                  "text": "采集异常"
+                }
+              },
+              "type": "value"
+            },
+            {
+              "options": {
+                "match": "null",
+                "result": {
+                  "color": "red",
+                  "text": "采集异常"
+                }
+              },
+              "type": "special"
+            }
+          ],
+          "max": 1,
+          "min": 0,
+          "noValue": "采集异常",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.85
+              },
+              {
+                "color": "red",
+                "value": 0.95
+              }
+            ]
+          },
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 0,
+        "y": 4
+      },
+      "id": 1005,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "area",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(((avg(sglang:token_usage{engine_type=\"prefill\"})) == (avg(sglang:token_usage{engine_type=\"prefill\"}))) and (abs(avg(sglang:token_usage{engine_type=\"prefill\"})) < +Inf) and on() (((min(up{job=\"sgl-router\"}) == 1) and on() (max(time() - timestamp(up{job=\"sgl-router\"})) < 45)) and on() ((sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"prefill\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0)) > 0) and on() ((count(count by(instance,dp_rank) (sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"prefill\"} and on(instance) ((up{job=\"sglang-workers\"} == 1) and on(instance) (time() - timestamp(up{job=\"sglang-workers\"}) < 45)) and (time() - timestamp(sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"prefill\"}) < 45))) or vector(0)) >= (sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"prefill\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0))))) or on() (vector(-1) and on() ((((min(up{job=\"sgl-router\"}) == 1) and on() (max(time() - timestamp(up{job=\"sgl-router\"})) < 45)) and on() (((sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"prefill\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0)) == 0) or (((sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"prefill\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0)) > (count(count by(instance,dp_rank) (sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"prefill\"} and on(instance) ((up{job=\"sglang-workers\"} == 1) and on(instance) (time() - timestamp(up{job=\"sglang-workers\"}) < 45)) and (time() - timestamp(sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"prefill\"}) < 45))) or vector(0))) and on() (((count_over_time(((sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"prefill\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0)) > 0)[1m:10s]) or vector(0)) < 6) or (changes((sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"prefill\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0))[1m:10s]) > 0))))) unless on() (count((up{job=\"sglang-workers\"} == 0) and on(instance) sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"prefill\"}) > 0))) or on() (vector(-3) and on() (((min(up{job=\"sgl-router\"}) == 1) and on() (max(time() - timestamp(up{job=\"sgl-router\"})) < 45)) and on() ((sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"prefill\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0)) > 0) and on() ((count(count by(instance,dp_rank) (sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"prefill\"} and on(instance) ((up{job=\"sglang-workers\"} == 1) and on(instance) (time() - timestamp(up{job=\"sglang-workers\"}) < 45)) and (time() - timestamp(sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"prefill\"}) < 45))) or vector(0)) >= (sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"prefill\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0))))) or on() vector(-3)",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "P · 平均 KV 使用率",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "仅统计 engine_type=\"prefill\" 的指标。\n\n状态判定：router 正常但未注册对应角色引擎，或新注册后等待首次采集（最多约60秒），显示「等待引擎注册」；router/引擎目标 DOWN、样本超过45秒未更新、注册DP数与可采集DP数持续不符，显示「采集异常」，优先于数值显示；采集健康但请求指标无序列、窗口样本不足或结果为NaN，显示「暂无请求样本」。真实数值0保留为0。红色异常也可能是常驻指标缺失。",
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "options": {
+                "-1": {
+                  "color": "orange",
+                  "text": "等待引擎注册"
+                },
+                "-2": {
+                  "color": "blue",
+                  "text": "暂无请求样本"
+                },
+                "-3": {
+                  "color": "red",
+                  "text": "采集异常"
+                }
+              },
+              "type": "value"
+            },
+            {
+              "options": {
+                "match": "null",
+                "result": {
+                  "color": "red",
+                  "text": "采集异常"
+                }
+              },
+              "type": "special"
+            }
+          ],
+          "max": 1,
+          "min": 0,
+          "noValue": "采集异常",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.6
+              },
+              {
+                "color": "green",
+                "value": 0.85
+              }
+            ]
+          },
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 4,
+        "y": 4
+      },
+      "id": 1006,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "area",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(((sum(rate(sglang:cached_tokens_total{engine_type=\"prefill\"}[5m])) / clamp_min(sum(rate(sglang:prompt_tokens_total{engine_type=\"prefill\"}[5m])), 1)) == (sum(rate(sglang:cached_tokens_total{engine_type=\"prefill\"}[5m])) / clamp_min(sum(rate(sglang:prompt_tokens_total{engine_type=\"prefill\"}[5m])), 1))) and (abs(sum(rate(sglang:cached_tokens_total{engine_type=\"prefill\"}[5m])) / clamp_min(sum(rate(sglang:prompt_tokens_total{engine_type=\"prefill\"}[5m])), 1)) < +Inf) and on() (((min(up{job=\"sgl-router\"}) == 1) and on() (max(time() - timestamp(up{job=\"sgl-router\"})) < 45)) and on() ((sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"prefill\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0)) > 0) and on() ((count(count by(instance,dp_rank) (sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"prefill\"} and on(instance) ((up{job=\"sglang-workers\"} == 1) and on(instance) (time() - timestamp(up{job=\"sglang-workers\"}) < 45)) and (time() - timestamp(sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"prefill\"}) < 45))) or vector(0)) >= (sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"prefill\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0))))) or on() (vector(-1) and on() ((((min(up{job=\"sgl-router\"}) == 1) and on() (max(time() - timestamp(up{job=\"sgl-router\"})) < 45)) and on() (((sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"prefill\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0)) == 0) or (((sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"prefill\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0)) > (count(count by(instance,dp_rank) (sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"prefill\"} and on(instance) ((up{job=\"sglang-workers\"} == 1) and on(instance) (time() - timestamp(up{job=\"sglang-workers\"}) < 45)) and (time() - timestamp(sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"prefill\"}) < 45))) or vector(0))) and on() (((count_over_time(((sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"prefill\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0)) > 0)[1m:10s]) or vector(0)) < 6) or (changes((sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"prefill\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0))[1m:10s]) > 0))))) unless on() (count((up{job=\"sglang-workers\"} == 0) and on(instance) sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"prefill\"}) > 0))) or on() (vector(-2) and on() (((min(up{job=\"sgl-router\"}) == 1) and on() (max(time() - timestamp(up{job=\"sgl-router\"})) < 45)) and on() ((sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"prefill\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0)) > 0) and on() ((count(count by(instance,dp_rank) (sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"prefill\"} and on(instance) ((up{job=\"sglang-workers\"} == 1) and on(instance) (time() - timestamp(up{job=\"sglang-workers\"}) < 45)) and (time() - timestamp(sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"prefill\"}) < 45))) or vector(0)) >= (sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"prefill\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0))))) or on() vector(-3)",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "P · 平均 Cache 命中率",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "仅统计 prefill 侧的 Mamba 状态槽位使用率。\n\n状态判定：router 正常但未注册对应角色引擎，或新注册后等待首次采集（最多约60秒），显示「等待引擎注册」；router/引擎目标 DOWN、样本超过45秒未更新、注册DP数与可采集DP数持续不符，显示「采集异常」，优先于数值显示；采集健康但请求指标无序列、窗口样本不足或结果为NaN，显示「暂无请求样本」。真实数值0保留为0。红色异常也可能是常驻指标缺失。",
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "options": {
+                "-1": {
+                  "color": "orange",
+                  "text": "等待引擎注册"
+                },
+                "-2": {
+                  "color": "blue",
+                  "text": "暂无请求样本"
+                },
+                "-3": {
+                  "color": "red",
+                  "text": "采集异常"
+                }
+              },
+              "type": "value"
+            },
+            {
+              "options": {
+                "match": "null",
+                "result": {
+                  "color": "red",
+                  "text": "采集异常"
+                }
+              },
+              "type": "special"
+            }
+          ],
+          "max": 1,
+          "min": 0,
+          "noValue": "采集异常",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.85
+              },
+              {
+                "color": "red",
+                "value": 0.95
+              }
+            ]
+          },
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 8,
+        "y": 4
+      },
+      "id": 1008,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "area",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(((avg(sglang:mamba_usage{engine_type=\"prefill\"})) == (avg(sglang:mamba_usage{engine_type=\"prefill\"}))) and (abs(avg(sglang:mamba_usage{engine_type=\"prefill\"})) < +Inf) and on() (((min(up{job=\"sgl-router\"}) == 1) and on() (max(time() - timestamp(up{job=\"sgl-router\"})) < 45)) and on() ((sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"prefill\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0)) > 0) and on() ((count(count by(instance,dp_rank) (sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"prefill\"} and on(instance) ((up{job=\"sglang-workers\"} == 1) and on(instance) (time() - timestamp(up{job=\"sglang-workers\"}) < 45)) and (time() - timestamp(sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"prefill\"}) < 45))) or vector(0)) >= (sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"prefill\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0))))) or on() (vector(-1) and on() ((((min(up{job=\"sgl-router\"}) == 1) and on() (max(time() - timestamp(up{job=\"sgl-router\"})) < 45)) and on() (((sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"prefill\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0)) == 0) or (((sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"prefill\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0)) > (count(count by(instance,dp_rank) (sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"prefill\"} and on(instance) ((up{job=\"sglang-workers\"} == 1) and on(instance) (time() - timestamp(up{job=\"sglang-workers\"}) < 45)) and (time() - timestamp(sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"prefill\"}) < 45))) or vector(0))) and on() (((count_over_time(((sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"prefill\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0)) > 0)[1m:10s]) or vector(0)) < 6) or (changes((sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"prefill\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0))[1m:10s]) > 0))))) unless on() (count((up{job=\"sglang-workers\"} == 0) and on(instance) sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"prefill\"}) > 0))) or on() (vector(-3) and on() (((min(up{job=\"sgl-router\"}) == 1) and on() (max(time() - timestamp(up{job=\"sgl-router\"})) < 45)) and on() ((sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"prefill\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0)) > 0) and on() ((count(count by(instance,dp_rank) (sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"prefill\"} and on(instance) ((up{job=\"sglang-workers\"} == 1) and on(instance) (time() - timestamp(up{job=\"sglang-workers\"}) < 45)) and (time() - timestamp(sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"prefill\"}) < 45))) or vector(0)) >= (sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"prefill\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0))))) or on() vector(-3)",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "P · 平均 Mamba 状态占用",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "仅统计 engine_type=\"decode\" 的指标。 只统计 running(protected)KV,不含 radix 缓存。看是否真打满要配合『KV 容量与利用』分区的池分解。\n\n状态判定：router 正常但未注册对应角色引擎，或新注册后等待首次采集（最多约60秒），显示「等待引擎注册」；router/引擎目标 DOWN、样本超过45秒未更新、注册DP数与可采集DP数持续不符，显示「采集异常」，优先于数值显示；采集健康但请求指标无序列、窗口样本不足或结果为NaN，显示「暂无请求样本」。真实数值0保留为0。红色异常也可能是常驻指标缺失。",
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "options": {
+                "-1": {
+                  "color": "orange",
+                  "text": "等待引擎注册"
+                },
+                "-2": {
+                  "color": "blue",
+                  "text": "暂无请求样本"
+                },
+                "-3": {
+                  "color": "red",
+                  "text": "采集异常"
+                }
+              },
+              "type": "value"
+            },
+            {
+              "options": {
+                "match": "null",
+                "result": {
+                  "color": "red",
+                  "text": "采集异常"
+                }
+              },
+              "type": "special"
+            }
+          ],
+          "max": 1,
+          "min": 0,
+          "noValue": "采集异常",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.85
+              },
+              {
+                "color": "red",
+                "value": 0.95
+              }
+            ]
+          },
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 12,
+        "y": 4
+      },
+      "id": 2005,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "area",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(((avg(sglang:token_usage{engine_type=\"decode\"})) == (avg(sglang:token_usage{engine_type=\"decode\"}))) and (abs(avg(sglang:token_usage{engine_type=\"decode\"})) < +Inf) and on() (((min(up{job=\"sgl-router\"}) == 1) and on() (max(time() - timestamp(up{job=\"sgl-router\"})) < 45)) and on() ((sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"decode\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0)) > 0) and on() ((count(count by(instance,dp_rank) (sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"decode\"} and on(instance) ((up{job=\"sglang-workers\"} == 1) and on(instance) (time() - timestamp(up{job=\"sglang-workers\"}) < 45)) and (time() - timestamp(sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"decode\"}) < 45))) or vector(0)) >= (sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"decode\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0))))) or on() (vector(-1) and on() ((((min(up{job=\"sgl-router\"}) == 1) and on() (max(time() - timestamp(up{job=\"sgl-router\"})) < 45)) and on() (((sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"decode\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0)) == 0) or (((sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"decode\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0)) > (count(count by(instance,dp_rank) (sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"decode\"} and on(instance) ((up{job=\"sglang-workers\"} == 1) and on(instance) (time() - timestamp(up{job=\"sglang-workers\"}) < 45)) and (time() - timestamp(sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"decode\"}) < 45))) or vector(0))) and on() (((count_over_time(((sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"decode\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0)) > 0)[1m:10s]) or vector(0)) < 6) or (changes((sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"decode\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0))[1m:10s]) > 0))))) unless on() (count((up{job=\"sglang-workers\"} == 0) and on(instance) sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"decode\"}) > 0))) or on() (vector(-3) and on() (((min(up{job=\"sgl-router\"}) == 1) and on() (max(time() - timestamp(up{job=\"sgl-router\"})) < 45)) and on() ((sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"decode\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0)) > 0) and on() ((count(count by(instance,dp_rank) (sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"decode\"} and on(instance) ((up{job=\"sglang-workers\"} == 1) and on(instance) (time() - timestamp(up{job=\"sglang-workers\"}) < 45)) and (time() - timestamp(sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"decode\"}) < 45))) or vector(0)) >= (sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"decode\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0))))) or on() vector(-3)",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "D · 平均 KV 使用率",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "仅统计 engine_type=\"decode\" 的指标。\n\n状态判定：router 正常但未注册对应角色引擎，或新注册后等待首次采集（最多约60秒），显示「等待引擎注册」；router/引擎目标 DOWN、样本超过45秒未更新、注册DP数与可采集DP数持续不符，显示「采集异常」，优先于数值显示；采集健康但请求指标无序列、窗口样本不足或结果为NaN，显示「暂无请求样本」。真实数值0保留为0。红色异常也可能是常驻指标缺失。",
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "options": {
+                "-1": {
+                  "color": "orange",
+                  "text": "等待引擎注册"
+                },
+                "-2": {
+                  "color": "blue",
+                  "text": "暂无请求样本"
+                },
+                "-3": {
+                  "color": "red",
+                  "text": "采集异常"
+                }
+              },
+              "type": "value"
+            },
+            {
+              "options": {
+                "match": "null",
+                "result": {
+                  "color": "red",
+                  "text": "采集异常"
+                }
+              },
+              "type": "special"
+            }
+          ],
+          "max": 1,
+          "min": 0,
+          "noValue": "采集异常",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.6
+              },
+              {
+                "color": "green",
+                "value": 0.85
+              }
+            ]
+          },
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 16,
+        "y": 4
+      },
+      "id": 2006,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "area",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(((sum(rate(sglang:cached_tokens_total{engine_type=\"decode\"}[5m])) / clamp_min(sum(rate(sglang:prompt_tokens_total{engine_type=\"decode\"}[5m])), 1)) == (sum(rate(sglang:cached_tokens_total{engine_type=\"decode\"}[5m])) / clamp_min(sum(rate(sglang:prompt_tokens_total{engine_type=\"decode\"}[5m])), 1))) and (abs(sum(rate(sglang:cached_tokens_total{engine_type=\"decode\"}[5m])) / clamp_min(sum(rate(sglang:prompt_tokens_total{engine_type=\"decode\"}[5m])), 1)) < +Inf) and on() (((min(up{job=\"sgl-router\"}) == 1) and on() (max(time() - timestamp(up{job=\"sgl-router\"})) < 45)) and on() ((sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"decode\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0)) > 0) and on() ((count(count by(instance,dp_rank) (sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"decode\"} and on(instance) ((up{job=\"sglang-workers\"} == 1) and on(instance) (time() - timestamp(up{job=\"sglang-workers\"}) < 45)) and (time() - timestamp(sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"decode\"}) < 45))) or vector(0)) >= (sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"decode\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0))))) or on() (vector(-1) and on() ((((min(up{job=\"sgl-router\"}) == 1) and on() (max(time() - timestamp(up{job=\"sgl-router\"})) < 45)) and on() (((sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"decode\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0)) == 0) or (((sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"decode\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0)) > (count(count by(instance,dp_rank) (sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"decode\"} and on(instance) ((up{job=\"sglang-workers\"} == 1) and on(instance) (time() - timestamp(up{job=\"sglang-workers\"}) < 45)) and (time() - timestamp(sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"decode\"}) < 45))) or vector(0))) and on() (((count_over_time(((sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"decode\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0)) > 0)[1m:10s]) or vector(0)) < 6) or (changes((sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"decode\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0))[1m:10s]) > 0))))) unless on() (count((up{job=\"sglang-workers\"} == 0) and on(instance) sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"decode\"}) > 0))) or on() (vector(-2) and on() (((min(up{job=\"sgl-router\"}) == 1) and on() (max(time() - timestamp(up{job=\"sgl-router\"})) < 45)) and on() ((sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"decode\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0)) > 0) and on() ((count(count by(instance,dp_rank) (sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"decode\"} and on(instance) ((up{job=\"sglang-workers\"} == 1) and on(instance) (time() - timestamp(up{job=\"sglang-workers\"}) < 45)) and (time() - timestamp(sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"decode\"}) < 45))) or vector(0)) >= (sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"decode\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0))))) or on() vector(-3)",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "D · 平均 Cache 命中率",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "仅统计 decode 侧的 Mamba 状态槽位使用率。\n\n状态判定：router 正常但未注册对应角色引擎，或新注册后等待首次采集（最多约60秒），显示「等待引擎注册」；router/引擎目标 DOWN、样本超过45秒未更新、注册DP数与可采集DP数持续不符，显示「采集异常」，优先于数值显示；采集健康但请求指标无序列、窗口样本不足或结果为NaN，显示「暂无请求样本」。真实数值0保留为0。红色异常也可能是常驻指标缺失。",
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "options": {
+                "-1": {
+                  "color": "orange",
+                  "text": "等待引擎注册"
+                },
+                "-2": {
+                  "color": "blue",
+                  "text": "暂无请求样本"
+                },
+                "-3": {
+                  "color": "red",
+                  "text": "采集异常"
+                }
+              },
+              "type": "value"
+            },
+            {
+              "options": {
+                "match": "null",
+                "result": {
+                  "color": "red",
+                  "text": "采集异常"
+                }
+              },
+              "type": "special"
+            }
+          ],
+          "max": 1,
+          "min": 0,
+          "noValue": "采集异常",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.85
+              },
+              {
+                "color": "red",
+                "value": 0.95
+              }
+            ]
+          },
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 20,
+        "y": 4
+      },
+      "id": 2008,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "area",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(((avg(sglang:mamba_usage{engine_type=\"decode\"})) == (avg(sglang:mamba_usage{engine_type=\"decode\"}))) and (abs(avg(sglang:mamba_usage{engine_type=\"decode\"})) < +Inf) and on() (((min(up{job=\"sgl-router\"}) == 1) and on() (max(time() - timestamp(up{job=\"sgl-router\"})) < 45)) and on() ((sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"decode\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0)) > 0) and on() ((count(count by(instance,dp_rank) (sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"decode\"} and on(instance) ((up{job=\"sglang-workers\"} == 1) and on(instance) (time() - timestamp(up{job=\"sglang-workers\"}) < 45)) and (time() - timestamp(sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"decode\"}) < 45))) or vector(0)) >= (sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"decode\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0))))) or on() (vector(-1) and on() ((((min(up{job=\"sgl-router\"}) == 1) and on() (max(time() - timestamp(up{job=\"sgl-router\"})) < 45)) and on() (((sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"decode\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0)) == 0) or (((sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"decode\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0)) > (count(count by(instance,dp_rank) (sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"decode\"} and on(instance) ((up{job=\"sglang-workers\"} == 1) and on(instance) (time() - timestamp(up{job=\"sglang-workers\"}) < 45)) and (time() - timestamp(sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"decode\"}) < 45))) or vector(0))) and on() (((count_over_time(((sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"decode\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0)) > 0)[1m:10s]) or vector(0)) < 6) or (changes((sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"decode\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0))[1m:10s]) > 0))))) unless on() (count((up{job=\"sglang-workers\"} == 0) and on(instance) sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"decode\"}) > 0))) or on() (vector(-3) and on() (((min(up{job=\"sgl-router\"}) == 1) and on() (max(time() - timestamp(up{job=\"sgl-router\"})) < 45)) and on() ((sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"decode\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0)) > 0) and on() ((count(count by(instance,dp_rank) (sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"decode\"} and on(instance) ((up{job=\"sglang-workers\"} == 1) and on(instance) (time() - timestamp(up{job=\"sglang-workers\"}) < 45)) and (time() - timestamp(sglang:num_running_reqs{job=\"sglang-workers\",engine_type=\"decode\"}) < 45))) or vector(0)) >= (sum(smg_worker_pool_size{job=\"sgl-router\",worker_type=\"decode\"} and on(instance) ((up{job=\"sgl-router\"} == 1) and on(instance) (time() - timestamp(up{job=\"sgl-router\"}) < 45))) or vector(0))))) or on() vector(-3)",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "D · 平均 Mamba 状态占用",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "仅统计 engine_type=\"prefill\" 的指标。 把 pool 拆成 running(protected)+ radix缓存(evictable)+ 空闲(available)。空闲带→0 说明 pool 满、新 prefill 必须驱逐缓存。\n\n空图时先看顶部对应P/D监控状态，并结合所选时间范围与该指标的请求样本判断；历史曲线不填造零值。",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 40,
+            "stacking": {
+              "group": "A",
+              "mode": "normal"
+            }
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 8
+      },
+      "id": 1060,
+      "options": {
+        "legend": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "displayMode": "table",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(sglang:kv_used_tokens{engine_type=\"prefill\"})",
+          "legendFormat": "running (protected)",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(sglang:kv_evictable_tokens{engine_type=\"prefill\"})",
+          "legendFormat": "radix cache (evictable)",
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(sglang:kv_available_tokens{engine_type=\"prefill\"})",
+          "legendFormat": "free (available)",
+          "refId": "C"
+        }
+      ],
+      "title": "P · KV池分解",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "仅统计 engine_type=\"decode\" 的指标。 把 pool 拆成 running(protected)+ radix缓存(evictable)+ 空闲(available)。空闲带→0 说明 pool 满、新 prefill 必须驱逐缓存。\n\n空图时先看顶部对应P/D监控状态，并结合所选时间范围与该指标的请求样本判断；历史曲线不填造零值。",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 40,
+            "stacking": {
+              "group": "A",
+              "mode": "normal"
+            }
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 8
+      },
+      "id": 2060,
+      "options": {
+        "legend": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "displayMode": "table",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(sglang:kv_used_tokens{engine_type=\"decode\"})",
+          "legendFormat": "running (protected)",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(sglang:kv_evictable_tokens{engine_type=\"decode\"})",
+          "legendFormat": "radix cache (evictable)",
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(sglang:kv_available_tokens{engine_type=\"decode\"})",
+          "legendFormat": "free (available)",
+          "refId": "C"
+        }
+      ],
+      "title": "D · KV池分解",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "空图时先看顶部对应P/D监控状态，并结合所选时间范围与该指标的请求样本判断；历史曲线不填造零值。",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          },
+          "min": 0,
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 16
+      },
+      "id": 1000026,
+      "options": {
+        "legend": {
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ],
+          "displayMode": "table",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(sglang:cached_tokens_total{engine_type=\"prefill\"}[5m])) / clamp_min(sum(rate(sglang:prompt_tokens_total{engine_type=\"prefill\"}[5m])), 1)",
+          "legendFormat": "命中率",
+          "refId": "A"
+        }
+      ],
+      "title": "P · 缓存命中率",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "空图时先看顶部对应P/D监控状态，并结合所选时间范围与该指标的请求样本判断；历史曲线不填造零值。",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          },
+          "min": 0,
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 16
+      },
+      "id": 1000027,
+      "options": {
+        "legend": {
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ],
+          "displayMode": "table",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(sglang:cached_tokens_total{engine_type=\"decode\"}[5m])) / clamp_min(sum(rate(sglang:prompt_tokens_total{engine_type=\"decode\"}[5m])), 1)",
+          "legendFormat": "命中率",
+          "refId": "A"
+        }
+      ],
+      "title": "D · 缓存命中率",
+      "type": "timeseries"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 24
+      },
+      "id": 1000028,
+      "panels": [],
+      "title": "明细：每节点 / 每DP容量与Mamba",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "仅统计 engine_type=\"prefill\" 的指标。 sglang:token_usage 只算 running(protected)KV,不含 radix 缓存。低不代表 pool 空,配合右侧池分解看。\n\n空图时先看顶部对应P/D监控状态，并结合所选时间范围与该指标的请求样本判断；历史曲线不填造零值。",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 15
+          },
+          "max": 1,
+          "min": 0,
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 25
+      },
+      "id": 1030,
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sglang:token_usage{engine_type=\"prefill\"}",
+          "legendFormat": "{{instance}} dp{{dp_rank}}",
+          "refId": "A"
+        }
+      ],
+      "title": "P · KV使用率（每DP）",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "仅统计 engine_type=\"decode\" 的指标。 sglang:token_usage 只算 running(protected)KV,不含 radix 缓存。低不代表 pool 空,配合右侧池分解看。\n\n空图时先看顶部对应P/D监控状态，并结合所选时间范围与该指标的请求样本判断；历史曲线不填造零值。",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 15
+          },
+          "max": 1,
+          "min": 0,
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 25
+      },
+      "id": 2030,
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sglang:token_usage{engine_type=\"decode\"}",
+          "legendFormat": "{{instance}} dp{{dp_rank}}",
+          "refId": "A"
+        }
+      ],
+      "title": "D · KV使用率（每DP）",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "仅统计 engine_type=\"prefill\" 的指标。\n\n空图时先看顶部对应P/D监控状态，并结合所选时间范围与该指标的请求样本判断；历史曲线不填造零值。",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 33
+      },
+      "id": 1031,
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(sglang:kv_used_tokens{engine_type=\"prefill\"})",
+          "legendFormat": "used",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(sglang:kv_available_tokens{engine_type=\"prefill\"})",
+          "legendFormat": "available",
+          "refId": "B"
+        }
+      ],
+      "title": "P · KV Token 使用 (used / available)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "仅统计 engine_type=\"decode\" 的指标。\n\n空图时先看顶部对应P/D监控状态，并结合所选时间范围与该指标的请求样本判断；历史曲线不填造零值。",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 33
+      },
+      "id": 2031,
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(sglang:kv_used_tokens{engine_type=\"decode\"})",
+          "legendFormat": "used",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(sglang:kv_available_tokens{engine_type=\"decode\"})",
+          "legendFormat": "available",
+          "refId": "B"
+        }
+      ],
+      "title": "D · KV Token 使用 (used / available)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "仅统计 engine_type=\"prefill\" 的指标。 kv_available_tokens 逼近 0 表示该 rank 的 pool 满了,后续 prefill 会驱逐 radix 前缀缓存 → 命中率下降。\n\n空图时先看顶部对应P/D监控状态，并结合所选时间范围与该指标的请求样本判断；历史曲线不填造零值。",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 5000
+              },
+              {
+                "color": "green",
+                "value": 20000
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 41
+      },
+      "id": 1061,
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sglang:kv_available_tokens{engine_type=\"prefill\"}",
+          "legendFormat": "{{instance}} dp{{dp_rank}}",
+          "refId": "A"
+        }
+      ],
+      "title": "P · 空闲 KV (每 DP 实例, →0 = 被迫驱逐)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "仅统计 engine_type=\"decode\" 的指标。 kv_available_tokens 逼近 0 表示该 rank 的 pool 满了,后续 prefill 会驱逐 radix 前缀缓存 → 命中率下降。\n\n空图时先看顶部对应P/D监控状态，并结合所选时间范围与该指标的请求样本判断；历史曲线不填造零值。",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 5000
+              },
+              {
+                "color": "green",
+                "value": 20000
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 41
+      },
+      "id": 2061,
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sglang:kv_available_tokens{engine_type=\"decode\"}",
+          "legendFormat": "{{instance}} dp{{dp_rank}}",
+          "refId": "A"
+        }
+      ],
+      "title": "D · 空闲 KV (每 DP 实例, →0 = 被迫驱逐)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "仅统计 engine_type=\"prefill\" 的指标。 SGLang 为 decode 预留 KV 的余量比;KV 压力大时下降,是 retract 前的先兆。\n\n空图时先看顶部对应P/D监控状态，并结合所选时间范围与该指标的请求样本判断；历史曲线不填造零值。",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 49
+      },
+      "id": 1063,
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sglang:new_token_ratio{engine_type=\"prefill\"}",
+          "legendFormat": "{{instance}} dp{{dp_rank}}",
+          "refId": "A"
+        }
+      ],
+      "title": "P · new_token_ratio (每 DP 实例, KV吃紧↓)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "仅统计 engine_type=\"decode\" 的指标。 SGLang 为 decode 预留 KV 的余量比;KV 压力大时下降,是 retract 前的先兆。\n\n空图时先看顶部对应P/D监控状态，并结合所选时间范围与该指标的请求样本判断；历史曲线不填造零值。",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 49
+      },
+      "id": 2063,
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sglang:new_token_ratio{engine_type=\"decode\"}",
+          "legendFormat": "{{instance}} dp{{dp_rank}}",
+          "refId": "A"
+        }
+      ],
+      "title": "D · new_token_ratio (每 DP 实例, KV吃紧↓)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "仅统计 engine_type=\"prefill\" 的指标。\n\n空图时先看顶部对应P/D监控状态，并结合所选时间范围与该指标的请求样本判断；历史曲线不填造零值。",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 15
+          },
+          "max": 1,
+          "min": 0,
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 57
+      },
+      "id": 1032,
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sglang:mamba_usage{engine_type=\"prefill\"}",
+          "legendFormat": "{{instance}} dp{{dp_rank}}",
+          "refId": "A"
+        }
+      ],
+      "title": "P · Mamba占用（每DP）",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "仅统计 engine_type=\"decode\" 的指标。\n\n空图时先看顶部对应P/D监控状态，并结合所选时间范围与该指标的请求样本判断；历史曲线不填造零值。",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 15
+          },
+          "max": 1,
+          "min": 0,
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 57
+      },
+      "id": 2032,
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sglang:mamba_usage{engine_type=\"decode\"}",
+          "legendFormat": "{{instance}} dp{{dp_rank}}",
+          "refId": "A"
+        }
+      ],
+      "title": "D · Mamba占用（每DP）",
+      "type": "timeseries"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 65
+      },
+      "id": 1000029,
+      "panels": [],
+      "title": "明细：缓存命中与驱逐",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "仅统计 engine_type=\"prefill\" 的指标。\n\n空图时先看顶部对应P/D监控状态，并结合所选时间范围与该指标的请求样本判断；历史曲线不填造零值。",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          },
+          "max": 1,
+          "min": 0,
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 66
+      },
+      "id": 1040,
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (instance) (rate(sglang:cached_tokens_total{engine_type=\"prefill\"}[5m])) / clamp_min(sum by (instance) (rate(sglang:prompt_tokens_total{engine_type=\"prefill\"}[5m])), 1)",
+          "legendFormat": "{{instance}}",
+          "refId": "A"
+        }
+      ],
+      "title": "P · 缓存命中率（每节点）",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "仅统计 engine_type=\"decode\" 的指标。\n\n空图时先看顶部对应P/D监控状态，并结合所选时间范围与该指标的请求样本判断；历史曲线不填造零值。",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          },
+          "max": 1,
+          "min": 0,
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 66
+      },
+      "id": 2040,
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (instance) (rate(sglang:cached_tokens_total{engine_type=\"decode\"}[5m])) / clamp_min(sum by (instance) (rate(sglang:prompt_tokens_total{engine_type=\"decode\"}[5m])), 1)",
+          "legendFormat": "{{instance}}",
+          "refId": "A"
+        }
+      ],
+      "title": "D · 缓存命中率（每节点）",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "仅统计 engine_type=\"prefill\" 的指标。 sglang:cache_hit_rate 是按窗口刷新的瞬时 gauge,单点会抖;趋势看『每引擎 rate』面板更稳。 瞬时 gauge 仅供参考，缓存命中率应优先查看基于 cached/prompt counters 的 rate 面板。\n\n空图时先看顶部对应P/D监控状态，并结合所选时间范围与该指标的请求样本判断；历史曲线不填造零值。",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          },
+          "max": 1,
+          "min": 0,
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 74
+      },
+      "id": 1062,
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sglang:cache_hit_rate{engine_type=\"prefill\"}",
+          "legendFormat": "{{instance}} dp{{dp_rank}}",
+          "refId": "A"
+        }
+      ],
+      "title": "P · 瞬时命中率（参考）",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "仅统计 engine_type=\"decode\" 的指标。 sglang:cache_hit_rate 是按窗口刷新的瞬时 gauge,单点会抖;趋势看『每引擎 rate』面板更稳。 瞬时 gauge 仅供参考，缓存命中率应优先查看基于 cached/prompt counters 的 rate 面板。\n\n空图时先看顶部对应P/D监控状态，并结合所选时间范围与该指标的请求样本判断；历史曲线不填造零值。",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          },
+          "max": 1,
+          "min": 0,
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 74
+      },
+      "id": 2062,
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sglang:cache_hit_rate{engine_type=\"decode\"}",
+          "legendFormat": "{{instance}} dp{{dp_rank}}",
+          "refId": "A"
+        }
+      ],
+      "title": "D · 瞬时命中率（参考）",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "仅统计 engine_type=\"prefill\" 的指标。 运行中请求因 KV 不足被抢占(retract)后重新 prefill —— 最硬的 thrash 信号。用单调计数器 num_retracted_requests_total 的 rate(旧 gauge num_retracted_reqs 每次上报即清零,10s 采样几乎必然错过尖峰,不可靠)。注意:现代 SGLang 靠 new_token_ratio 保守准入来*避免* retract,所以此图长期为 0 是正常的 —— KV cliff 请看 new_token_ratio / 空闲KV / Queue 面板;计数器在首次 retract 前不存在,故用 or vector(0) 兜底显示 0。\n\n空图时先看顶部对应P/D监控状态，并结合所选时间范围与该指标的请求样本判断；历史曲线不填造零值。",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 82
+      },
+      "id": 1064,
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(sglang:num_retracted_requests_total{engine_type=\"prefill\"}[$__rate_interval])) or vector(0)",
+          "legendFormat": "retracted/s (total)",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (instance) (rate(sglang:num_retracted_requests_total{engine_type=\"prefill\"}[$__rate_interval]))",
+          "legendFormat": "{{instance}} dp{{dp_rank}}",
+          "refId": "B"
+        }
+      ],
+      "title": "P · Retract 请求 (抢占→重prefill)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "仅统计 engine_type=\"decode\" 的指标。 运行中请求因 KV 不足被抢占(retract)后重新 prefill —— 最硬的 thrash 信号。用单调计数器 num_retracted_requests_total 的 rate(旧 gauge num_retracted_reqs 每次上报即清零,10s 采样几乎必然错过尖峰,不可靠)。注意:现代 SGLang 靠 new_token_ratio 保守准入来*避免* retract,所以此图长期为 0 是正常的 —— KV cliff 请看 new_token_ratio / 空闲KV / Queue 面板;计数器在首次 retract 前不存在,故用 or vector(0) 兜底显示 0。\n\n空图时先看顶部对应P/D监控状态，并结合所选时间范围与该指标的请求样本判断；历史曲线不填造零值。",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 82
+      },
+      "id": 2064,
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(sglang:num_retracted_requests_total{engine_type=\"decode\"}[$__rate_interval])) or vector(0)",
+          "legendFormat": "retracted/s (total)",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (instance) (rate(sglang:num_retracted_requests_total{engine_type=\"decode\"}[$__rate_interval]))",
+          "legendFormat": "{{instance}} dp{{dp_rank}}",
+          "refId": "B"
+        }
+      ],
+      "title": "D · Retract 请求 (抢占→重prefill)",
+      "type": "timeseries"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 90
+      },
+      "id": 1000031,
+      "panels": [],
+      "title": "HiCache · CPU 内存 KV 缓存（左 P / 右 D）",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "本侧 HiCache Host 占用率的平均值和最大值。未开启分层缓存时暂无数据。",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          },
+          "min": 0,
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 91
+      },
+      "id": 1000030,
+      "options": {
+        "legend": {
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ],
+          "displayMode": "table",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "avg(sglang:hicache_host_used_tokens{engine_type=\"prefill\"} / sglang:hicache_host_total_tokens{engine_type=\"prefill\"})",
+          "legendFormat": "平均",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(sglang:hicache_host_used_tokens{engine_type=\"prefill\"} / sglang:hicache_host_total_tokens{engine_type=\"prefill\"})",
+          "legendFormat": "最大",
+          "refId": "B"
+        }
+      ],
+      "title": "P · HiCache Host占用（平均 / 最大）",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "本侧 HiCache Host 占用率的平均值和最大值。未开启分层缓存时暂无数据。",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          },
+          "min": 0,
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 91
+      },
+      "id": 1200030,
+      "options": {
+        "legend": {
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ],
+          "displayMode": "table",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "avg(sglang:hicache_host_used_tokens{engine_type=\"decode\"} / sglang:hicache_host_total_tokens{engine_type=\"decode\"})",
+          "legendFormat": "平均",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(sglang:hicache_host_used_tokens{engine_type=\"decode\"} / sglang:hicache_host_total_tokens{engine_type=\"decode\"})",
+          "legendFormat": "最大",
+          "refId": "B"
+        }
+      ],
+      "title": "D · HiCache Host占用（平均 / 最大）",
+      "type": "timeseries"
+    },
+    {
+      "id": 1200070,
+      "type": "timeseries",
+      "title": "P · Host KV 池分解 (已用 / 空闲, tokens, 堆叠)",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 99
+      },
+      "description": "本侧 CPU Host KV 池的已用与空闲 Token，容量以实际导出指标为准；仅启用分层缓存时有数据。 仅统计P(Prefill)侧；该侧未启用对应缓存层时空图属于正常。",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 40,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(sglang:hicache_host_used_tokens{engine_type=\"prefill\"})",
+          "legendFormat": "used (host)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "clamp_min(sum(sglang:hicache_host_total_tokens{engine_type=\"prefill\"}) - sum(sglang:hicache_host_used_tokens{engine_type=\"prefill\"}), 0)",
+          "legendFormat": "free (host)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 1300070,
+      "type": "timeseries",
+      "title": "D · Host KV 池分解 (已用 / 空闲, tokens, 堆叠)",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 99
+      },
+      "description": "本侧 CPU Host KV 池的已用与空闲 Token，容量以实际导出指标为准；仅启用分层缓存时有数据。 仅统计D(Decode)侧；该侧未启用对应缓存层时空图属于正常。",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 40,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(sglang:hicache_host_used_tokens{engine_type=\"decode\"})",
+          "legendFormat": "used (host)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "clamp_min(sum(sglang:hicache_host_total_tokens{engine_type=\"decode\"}) - sum(sglang:hicache_host_used_tokens{engine_type=\"decode\"}), 0)",
+          "legendFormat": "free (host)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 1200071,
+      "type": "timeseries",
+      "title": "P · Host KV 使用率 (每DP, 0~1)",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 107
+      },
+      "description": "hicache_host_used_tokens / hicache_host_total_tokens。逼近 1 表示该引擎的 CPU KV 池已满,分层缓存无法再吸纳新驱逐的前缀。 仅统计P(Prefill)侧；该侧未启用对应缓存层时空图属于正常。",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 15
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.85
+              },
+              {
+                "color": "red",
+                "value": 0.95
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sglang:hicache_host_used_tokens{engine_type=\"prefill\"} / clamp_min(sglang:hicache_host_total_tokens{engine_type=\"prefill\"}, 1)",
+          "legendFormat": "{{instance}} dp{{dp_rank}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 1300071,
+      "type": "timeseries",
+      "title": "D · Host KV 使用率 (每DP, 0~1)",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 107
+      },
+      "description": "hicache_host_used_tokens / hicache_host_total_tokens。逼近 1 表示该引擎的 CPU KV 池已满,分层缓存无法再吸纳新驱逐的前缀。 仅统计D(Decode)侧；该侧未启用对应缓存层时空图属于正常。",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 15
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.85
+              },
+              {
+                "color": "red",
+                "value": 0.95
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sglang:hicache_host_used_tokens{engine_type=\"decode\"} / clamp_min(sglang:hicache_host_total_tokens{engine_type=\"decode\"}, 1)",
+          "legendFormat": "{{instance}} dp{{dp_rank}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 1200072,
+      "type": "timeseries",
+      "title": "P · 缓存命中来源 (device / host, tok/s)",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 115
+      },
+      "description": "cached_tokens_total 按 cache_source 拆分。host = 由 CPU 内存 KV 缓存命中的 prompt token(分层缓存的核心收益);device = GPU 内 radix 命中;storage_* 仅在启用 L3 后端时出现。计数器带标签,某来源首次命中后才会有该曲线。 仅统计P(Prefill)侧；该侧未启用对应缓存层时空图属于正常。",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 30,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (cache_source) (rate(sglang:cached_tokens_total{engine_type=\"prefill\"}[1m]))",
+          "legendFormat": "{{cache_source}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 1300072,
+      "type": "timeseries",
+      "title": "D · 缓存命中来源 (device / host, tok/s)",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 115
+      },
+      "description": "cached_tokens_total 按 cache_source 拆分。host = 由 CPU 内存 KV 缓存命中的 prompt token(分层缓存的核心收益);device = GPU 内 radix 命中;storage_* 仅在启用 L3 后端时出现。计数器带标签,某来源首次命中后才会有该曲线。 仅统计D(Decode)侧；该侧未启用对应缓存层时空图属于正常。",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 30,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (cache_source) (rate(sglang:cached_tokens_total{engine_type=\"decode\"}[1m]))",
+          "legendFormat": "{{cache_source}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 1200073,
+      "type": "timeseries",
+      "title": "P · Host 命中占比 (host / 全部缓存命中)",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 123
+      },
+      "description": "由 CPU 内存 KV 缓存承担的缓存命中占比 = rate(cached_tokens{host}) / rate(cached_tokens{all})。衡量分层缓存把命中从 GPU 外扩到 CPU 的贡献度;为 0 说明当前工作负载全部命中都在 device、CPU 缓存没吃到收益。 仅统计P(Prefill)侧；该侧未启用对应缓存层时空图属于正常。",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(sglang:cached_tokens_total{cache_source=\"host\",engine_type=\"prefill\"}[5m])) / clamp_min(sum(rate(sglang:cached_tokens_total{engine_type=\"prefill\"}[5m])), 1)",
+          "legendFormat": "host 命中占比",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 1300073,
+      "type": "timeseries",
+      "title": "D · Host 命中占比 (host / 全部缓存命中)",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 123
+      },
+      "description": "由 CPU 内存 KV 缓存承担的缓存命中占比 = rate(cached_tokens{host}) / rate(cached_tokens{all})。衡量分层缓存把命中从 GPU 外扩到 CPU 的贡献度;为 0 说明当前工作负载全部命中都在 device、CPU 缓存没吃到收益。 仅统计D(Decode)侧；该侧未启用对应缓存层时空图属于正常。",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(sglang:cached_tokens_total{cache_source=\"host\",engine_type=\"decode\"}[5m])) / clamp_min(sum(rate(sglang:cached_tokens_total{engine_type=\"decode\"}[5m])), 1)",
+          "legendFormat": "host 命中占比",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 1200074,
+      "type": "timeseries",
+      "title": "P · Host KV 已用 (每DP, tokens)",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 131
+      },
+      "description": "每引擎 CPU 内存 KV 已用 token 数,看多引擎之间是否均衡(某引擎独占 host 池而其它闲置 = 路由倾斜)。 仅统计P(Prefill)侧；该侧未启用对应缓存层时空图属于正常。",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sglang:hicache_host_used_tokens{engine_type=\"prefill\"}",
+          "legendFormat": "{{instance}} dp{{dp_rank}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 1300074,
+      "type": "timeseries",
+      "title": "D · Host KV 已用 (每DP, tokens)",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 131
+      },
+      "description": "每引擎 CPU 内存 KV 已用 token 数,看多引擎之间是否均衡(某引擎独占 host 池而其它闲置 = 路由倾斜)。 仅统计D(Decode)侧；该侧未启用对应缓存层时空图属于正常。",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sglang:hicache_host_used_tokens{engine_type=\"decode\"}",
+          "legendFormat": "{{instance}} dp{{dp_rank}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 1200108,
+      "type": "row",
+      "title": "HiCache · L3 存储（可选，左 P / 右 D）",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 139
+      },
+      "panels": []
+    },
+    {
+      "id": 1200075,
+      "type": "timeseries",
+      "title": "P · Prefetch / Backup Token 吞吐 (tok/s)",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 140
+      },
+      "description": "prefetched = 从 L3 存储读回(命中路径)的 token/s;backuped = 写入 L3 存储(write_through/backup)的 token/s。仅在配置了 L3 后端(hf3fs/mooncake/nixl/file,即 --sglang-hicache-size>0 且 io-backend 为存储后端)时才有数据;host-only 运行恒空,属正常。 仅统计P(Prefill)侧；该侧未启用对应缓存层时空图属于正常。",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 15
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(sglang:prefetched_tokens_total{engine_type=\"prefill\"}[1m]))",
+          "legendFormat": "prefetched tok/s",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "sum(rate(sglang:backuped_tokens_total{engine_type=\"prefill\"}[1m]))",
+          "legendFormat": "backuped tok/s",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 1300075,
+      "type": "timeseries",
+      "title": "D · Prefetch / Backup Token 吞吐 (tok/s)",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 140
+      },
+      "description": "prefetched = 从 L3 存储读回(命中路径)的 token/s;backuped = 写入 L3 存储(write_through/backup)的 token/s。仅在配置了 L3 后端(hf3fs/mooncake/nixl/file,即 --sglang-hicache-size>0 且 io-backend 为存储后端)时才有数据;host-only 运行恒空,属正常。 仅统计D(Decode)侧；该侧未启用对应缓存层时空图属于正常。",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 15
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(sglang:prefetched_tokens_total{engine_type=\"decode\"}[1m]))",
+          "legendFormat": "prefetched tok/s",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "sum(rate(sglang:backuped_tokens_total{engine_type=\"decode\"}[1m]))",
+          "legendFormat": "backuped tok/s",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 1200076,
+      "type": "timeseries",
+      "title": "P · Prefetch / Backup 带宽 P50/P99 (GB/s)",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 148
+      },
+      "description": "L3 IO 带宽分布(histogram)。prefetch = 读回,backup = 写入。带宽塌陷 = 存储后端成为瓶颈。 仅统计P(Prefill)侧；该侧未启用对应缓存层时空图属于正常。",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.50, sum(rate(sglang:prefetch_bandwidth_bucket{engine_type=\"prefill\"}[5m])) by (le))",
+          "legendFormat": "prefetch P50",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.99, sum(rate(sglang:prefetch_bandwidth_bucket{engine_type=\"prefill\"}[5m])) by (le))",
+          "legendFormat": "prefetch P99",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "refId": "C",
+          "expr": "histogram_quantile(0.50, sum(rate(sglang:backup_bandwidth_bucket{engine_type=\"prefill\"}[5m])) by (le))",
+          "legendFormat": "backup P50",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "refId": "D",
+          "expr": "histogram_quantile(0.99, sum(rate(sglang:backup_bandwidth_bucket{engine_type=\"prefill\"}[5m])) by (le))",
+          "legendFormat": "backup P99",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 1300076,
+      "type": "timeseries",
+      "title": "D · Prefetch / Backup 带宽 P50/P99 (GB/s)",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 148
+      },
+      "description": "L3 IO 带宽分布(histogram)。prefetch = 读回,backup = 写入。带宽塌陷 = 存储后端成为瓶颈。 仅统计D(Decode)侧；该侧未启用对应缓存层时空图属于正常。",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.50, sum(rate(sglang:prefetch_bandwidth_bucket{engine_type=\"decode\"}[5m])) by (le))",
+          "legendFormat": "prefetch P50",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.99, sum(rate(sglang:prefetch_bandwidth_bucket{engine_type=\"decode\"}[5m])) by (le))",
+          "legendFormat": "prefetch P99",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "refId": "C",
+          "expr": "histogram_quantile(0.50, sum(rate(sglang:backup_bandwidth_bucket{engine_type=\"decode\"}[5m])) by (le))",
+          "legendFormat": "backup P50",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "refId": "D",
+          "expr": "histogram_quantile(0.99, sum(rate(sglang:backup_bandwidth_bucket{engine_type=\"decode\"}[5m])) by (le))",
+          "legendFormat": "backup P99",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 1200077,
+      "type": "timeseries",
+      "title": "P · Prefetch / Backup 批量页数 P50/P99 (pages)",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 156
+      },
+      "description": "每批 prefetch/backup 的页数(page=--sglang-page-size 个 token)。偏小 = IO 碎片化,单页开销摊不薄。 仅统计P(Prefill)侧；该侧未启用对应缓存层时空图属于正常。",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.50, sum(rate(sglang:prefetch_pgs_bucket{engine_type=\"prefill\"}[5m])) by (le))",
+          "legendFormat": "prefetch P50",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.99, sum(rate(sglang:prefetch_pgs_bucket{engine_type=\"prefill\"}[5m])) by (le))",
+          "legendFormat": "prefetch P99",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "refId": "C",
+          "expr": "histogram_quantile(0.50, sum(rate(sglang:backup_pgs_bucket{engine_type=\"prefill\"}[5m])) by (le))",
+          "legendFormat": "backup P50",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "refId": "D",
+          "expr": "histogram_quantile(0.99, sum(rate(sglang:backup_pgs_bucket{engine_type=\"prefill\"}[5m])) by (le))",
+          "legendFormat": "backup P99",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 1300077,
+      "type": "timeseries",
+      "title": "D · Prefetch / Backup 批量页数 P50/P99 (pages)",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 156
+      },
+      "description": "每批 prefetch/backup 的页数(page=--sglang-page-size 个 token)。偏小 = IO 碎片化,单页开销摊不薄。 仅统计D(Decode)侧；该侧未启用对应缓存层时空图属于正常。",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.50, sum(rate(sglang:prefetch_pgs_bucket{engine_type=\"decode\"}[5m])) by (le))",
+          "legendFormat": "prefetch P50",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.99, sum(rate(sglang:prefetch_pgs_bucket{engine_type=\"decode\"}[5m])) by (le))",
+          "legendFormat": "prefetch P99",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "refId": "C",
+          "expr": "histogram_quantile(0.50, sum(rate(sglang:backup_pgs_bucket{engine_type=\"decode\"}[5m])) by (le))",
+          "legendFormat": "backup P50",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "refId": "D",
+          "expr": "histogram_quantile(0.99, sum(rate(sglang:backup_pgs_bucket{engine_type=\"decode\"}[5m])) by (le))",
+          "legendFormat": "backup P99",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 1200078,
+      "type": "timeseries",
+      "title": "P · 存储命中占比 (storage / 全部缓存命中)",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 164
+      },
+      "description": "由 L3 存储层承担的缓存命中占比 = rate(cached_tokens{storage_*}) / rate(cached_tokens{all})。与「缓存命中来源」面板互补,直接量化 L3 的净收益。host-only 运行恒 0。 仅统计P(Prefill)侧；该侧未启用对应缓存层时空图属于正常。",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(sglang:cached_tokens_total{cache_source=~\"storage.*\",engine_type=\"prefill\"}[5m])) / clamp_min(sum(rate(sglang:cached_tokens_total{engine_type=\"prefill\"}[5m])), 1)",
+          "legendFormat": "storage 命中占比",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 1300078,
+      "type": "timeseries",
+      "title": "D · 存储命中占比 (storage / 全部缓存命中)",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 164
+      },
+      "description": "由 L3 存储层承担的缓存命中占比 = rate(cached_tokens{storage_*}) / rate(cached_tokens{all})。与「缓存命中来源」面板互补,直接量化 L3 的净收益。host-only 运行恒 0。 仅统计D(Decode)侧；该侧未启用对应缓存层时空图属于正常。",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(sglang:cached_tokens_total{cache_source=~\"storage.*\",engine_type=\"decode\"}[5m])) / clamp_min(sum(rate(sglang:cached_tokens_total{engine_type=\"decode\"}[5m])), 1)",
+          "legendFormat": "storage 命中占比",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ]
+    }
+  ],
+  "refresh": "5s",
+  "schemaVersion": 39,
+  "tags": [
+    "relax",
+    "sglang",
+    "engine",
+    "pd-disaggregation",
+    "relax-pd-monitor",
+    "relax-pd-detail"
+  ],
+  "templating": {
+    "list": []
+  },
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "timezone": "browser",
+  "title": "3. KV 与缓存",
+  "uid": "sglang-kv-cache",
+  "version": 6
+}

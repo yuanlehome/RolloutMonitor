@@ -20,9 +20,9 @@ scrape_configs:
   # 改完记得 curl -X POST http://localhost:9090/-/reload
   - job_name: 'sgl-router'
     static_configs:
-      - targets: ['10.204.67.64:5477']   # router metrics 端点(可由 start_prometheus.sh 的 SGL_ROUTER_ADDR 自动更新)
+      - targets: ['10.144.192.220:4647']   # router metrics 端点(可由 start_prometheus.sh 的 SGL_ROUTER_ADDR 自动更新)
         labels:
-          experiment: 'qwen36-35B-A3B-deepeyes-v2-agentic'
+          experiment: 'qwen38-flash-next-cc-harness-harbor-128xgpu-async-muon-sc'
 
   # ---------- SGLang engine (worker) 指标 ----------
   # worker 地址每次重跑会变、数量随引擎数变,不写死。

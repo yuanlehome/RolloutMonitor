@@ -14,3 +14,7 @@ prometheus-data/
 
 # ── 每轮训练自动生成、worker 地址会变(用 .example 作模板)──
 sglang-workers.json
+
+.router-discovery.json
+
+.router-discovery.lock
